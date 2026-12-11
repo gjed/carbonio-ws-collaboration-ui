@@ -17,7 +17,7 @@ import useEventListener, {
 import usePiPWindow from './usePipWindow';
 import useRouting from './useRouting';
 import { PAGE_INFO_TYPE } from '../meetings/contexts/routerContext';
-import { getMeetingByMeetingId, leaveMeeting } from '../network';
+import { getMeetingByMeetingId, leaveMeetingOnPageLeave } from '../network';
 import useTiles from './useTiles';
 import { getMeetingViewSelected } from '../store/selectors/ActiveMeetingSelectors';
 import {
@@ -78,7 +78,7 @@ const useGeneralMeetingControls = (meetingId: string): void => {
 	}, [goToInfoPage, isMeetingActive, meetingDisconnection, meetingId]);
 
 	// Leave meeting on window close
-	const leaveMeetingAction = useCallback(() => leaveMeeting(meetingId), [meetingId]);
+	const leaveMeetingAction = useCallback(() => leaveMeetingOnPageLeave(meetingId), [meetingId]);
 
 	useEffect(() => {
 		window.parent.addEventListener('beforeunload', leaveMeetingAction);
