@@ -10,7 +10,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { debounce, differenceWith, findIndex, first, intersectionWith, size } from 'lodash';
 
 import useTiles from './useTiles';
-import { getPinnedTile, getTalkingList } from '../store/selectors/ActiveMeetingSelectors';
+import { getPinnedTile } from '../store/selectors/ActiveMeetingSelectors';
+import { getTalkingList } from '../store/selectors/MeetingMediaSelectors';
 import useStore from '../store/Store';
 import { STREAM_TYPE, TileData } from '../types/store/ActiveMeetingTypes';
 import { orderSpeakingTiles } from '../utils/MeetingsUtils';
@@ -61,7 +62,7 @@ const useTilesOrder = (meetingId: string): { centralTile: TileData; carouselTile
 
 	const checkIfIsStillTalking = useCallback(
 		(prevFirstIsTalking: string) => {
-			const isTalkingUsers = useStore.getState().activeMeeting?.talkingUsers || [];
+			const isTalkingUsers = getTalkingList(useStore.getState());
 			if (
 				first(isTalkingUsers) === prevFirstIsTalking &&
 				(!pinnedTile ||

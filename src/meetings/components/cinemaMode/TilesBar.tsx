@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import React, { ReactElement, useContext, useEffect, useMemo, useRef } from 'react';
+import React, { ReactElement, useContext, useMemo, useRef } from 'react';
 
 import styled from '@emotion/styled';
 import { Button, Container, Tooltip } from '@zextras/carbonio-design-system';
@@ -13,7 +13,6 @@ import { useTranslation } from 'react-i18next';
 
 import useContainerDimensions from '../../../hooks/useContainerDimensions';
 import usePagination from '../../../hooks/usePagination';
-import useStore from '../../../store/Store';
 import { STREAM_TYPE, TileData } from '../../../types/store/ActiveMeetingTypes';
 import { RouterContext } from '../../contexts/routerContext';
 import Tile from '../tile/Tile';
@@ -61,8 +60,6 @@ const TilesBar = ({ carouselTiles, mainTiles, subscribedTiles }: TilesBarProps):
 	const topLabel = t('tooltip.topOfList', 'Top of list');
 	const bottomLabel = t('tooltip.bottomOfList', 'Bottom of list');
 
-	const setUpdateSubscription = useStore((store) => store.setUpdateSubscription);
-
 	const tilesContainerRef = useRef<HTMLDivElement>(null);
 
 	const dimensions = useContainerDimensions(tilesContainerRef);
@@ -98,19 +95,6 @@ const TilesBar = ({ carouselTiles, mainTiles, subscribedTiles }: TilesBarProps):
 			)),
 		[meetingId, tilesDataToRender]
 	);
-
-	// Subscribe tiles' stream as soon as the strip is measured. A low window has no room for the tiles of
-	// the strip, but the main ones still need their stream.
-	const isMeasured = dimensions.width > 0;
-	useEffect(() => {
-		if (isMeasured) {
-			const subscriptions = map(concat(tilesDataToRender, subscribedTiles), (value) => ({
-				userId: value.userId,
-				type: value.type
-			}));
-			setUpdateSubscription(meetingId!, subscriptions);
-		}
-	}, [isMeasured, tilesDataToRender, subscribedTiles, meetingId, setUpdateSubscription]);
 
 	return (
 		<TilesBarContainer mainAlignment="space-between">

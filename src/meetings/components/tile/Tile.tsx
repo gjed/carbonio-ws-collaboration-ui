@@ -18,18 +18,12 @@ import useContainerDimensions from '../../../hooks/useContainerDimensions';
 import useMuteForAll from '../../../hooks/useMuteForAll';
 import usePinnedTile from '../../../hooks/usePinnedTile';
 import useZoomPan from '../../../hooks/useZoomPan';
-import { TOP_RUNG } from '../../../network/webRTC/inboundQualityController';
-import { ceilingRungForHeight } from '../../../network/webRTC/tileCeiling';
-import {
-	getUserIsTalking,
-	getStream,
-	getUserHasHandRaised
-} from '../../../store/selectors/ActiveMeetingSelectors';
+import { getUserHasHandRaised } from '../../../store/selectors/ActiveMeetingSelectors';
+import { getMediaTrack, getUserIsTalking } from '../../../store/selectors/MeetingMediaSelectors';
 import {
 	getParticipantAudioStatus,
 	getParticipantVideoStatus
 } from '../../../store/selectors/MeetingSelectors';
-import { getUserId } from '../../../store/selectors/SessionSelectors';
 import useStore from '../../../store/Store';
 import { Z_INDEX_RANK } from '../../../types/generics';
 import { STREAM_TYPE } from '../../../types/store/ActiveMeetingTypes';
@@ -143,13 +137,8 @@ const Tile: React.FC<TileProps> = ({
 	const videoStatus = useStore((store) => getParticipantVideoStatus(store, meetingId, userId));
 	const userIsTalking = useStore((store) => getUserIsTalking(store, userId ?? ''));
 	const userHasHandRaised = useStore((store) => getUserHasHandRaised(store, userId ?? ''));
-	const videoStream = useStore((store) =>
-		getStream(
-			store,
-			meetingId ?? '',
-			userId ?? '',
-			!isScreenShare ? STREAM_TYPE.VIDEO : STREAM_TYPE.SCREEN
-		)
+	const mediaTrack = useStore((store) =>
+		getMediaTrack(store, meetingId, userId, isScreenShare ? STREAM_TYPE.SCREEN : STREAM_TYPE.VIDEO)
 	);
 
 	const [isHoovering, setIsHoovering] = useState<boolean>(false);
@@ -165,17 +154,6 @@ const Tile: React.FC<TileProps> = ({
 		userId ?? '',
 		isScreenShare
 	);
-
-	const videoSimulcastTiers = useStore((store) => store.session.attributes?.videoSimulcastTiers);
-	const setTileCeiling = useStore((store) => store.setTileCeiling);
-	const removeTileCeiling = useStore((store) => store.removeTileCeiling);
-	const myUserId = useStore(getUserId);
-	// The self tile has no inbound feed (own video is local/outbound), so the controller never reads a
-	// ceiling for it — skip measuring/publishing it entirely.
-	const isLocalUser = userId != null && userId === myUserId;
-	// The PiP tile duplicates a main-view tile of the same user, which owns the per-feed ceiling key.
-	const publishesCeiling = !isScreenShare && !isLocalUser && !isPip;
-	const lastCeilingRung = useRef<number>();
 
 	const { muteForAllHasToAppear } = useMuteForAll(meetingId, userId);
 
@@ -207,7 +185,7 @@ const Tile: React.FC<TileProps> = ({
 	});
 	const isZoomed = zoom.scale > MIN_SCALE;
 
-	useEffect(() => reset(), [isScreenShare, reset, userId, videoStream]);
+	useEffect(() => reset(), [isScreenShare, reset, userId, mediaTrack?.track]);
 
 	useEffect(() => {
 		if (!isPinned) reset();
@@ -229,15 +207,17 @@ const Tile: React.FC<TileProps> = ({
 		}, 2000);
 	}, []);
 
+	const track =
+		mediaTrack && !mediaTrack.muted && videoStreamEnabled ? mediaTrack.track : undefined;
+
 	useEffect(() => {
-		if (streamRef?.current) {
-			if (videoStream?.active && (videoStatus || isScreenShare)) {
-				streamRef.current.srcObject = videoStream;
-			} else {
-				streamRef.current.srcObject = null;
-			}
-		}
-	}, [isScreenShare, videoStatus, videoStream]);
+		const element = streamRef.current;
+		if (!element || !track) return undefined;
+		track.attach(element);
+		return (): void => {
+			track.detach(element);
+		};
+	}, [track]);
 
 	useEffect(() => {
 		let elRef: React.RefObject<HTMLDivElement> | null = hoverRef;
@@ -268,49 +248,13 @@ const Tile: React.FC<TileProps> = ({
 		[]
 	);
 
-	// Webcam tiles publish a per-feed downlink ceiling from their rendered size: the inbound controller
-	// never requests a tier bigger than the tile needs. Featured tiles (pinned / fullscreen / zoomed)
-	// are never capped; central tiles are naturally large enough to resolve to the top tier.
-	// Screen tiles are not measured. The ceiling is published only by the ResizeObserver, which delivers
-	// the settled (post-layout) size; the controller defers a feed's first request until the ceiling
-	// exists, so an eager pre-layout measurement is not needed (it would publish a transient wrong tier).
-	const isFeaturedTile = isPinned || !!modalProps || isZoomed;
-	useEffect(() => {
-		if (!publishesCeiling || !meetingId || !userId) return undefined;
-		const tileEl = hoverRef.current;
-		if (!tileEl) return undefined;
-		const key = `${userId}-${STREAM_TYPE.VIDEO}`;
-		lastCeilingRung.current = undefined;
-		const publishCeiling = (): void => {
-			let rung: number;
-			if (isFeaturedTile) {
-				rung = TOP_RUNG;
-			} else {
-				const renderedHeight = tileEl.getBoundingClientRect().height;
-				if (renderedHeight <= 0) return; // pre-layout / hidden: wait for a real size
-				rung = ceilingRungForHeight(renderedHeight, window.devicePixelRatio, videoSimulcastTiers);
-			}
-			if (rung === lastCeilingRung.current) return;
-			lastCeilingRung.current = rung;
-			setTileCeiling(meetingId, key, rung);
-		};
-		const observer = new ResizeObserver(publishCeiling);
-		observer.observe(tileEl);
-		return (): void => observer.disconnect();
-	}, [isFeaturedTile, meetingId, publishesCeiling, setTileCeiling, userId, videoSimulcastTiers]);
-
-	// Prune this feed's ceiling when the tile unmounts (user left / off-page) so the map mirrors the tiles
-	// in the call. A webcam turned off keeps its tile mounted, so its ceiling stays (re-used on video return).
-	useEffect(() => {
-		if (!publishesCeiling || !meetingId || !userId) return undefined;
-		const key = `${userId}-${STREAM_TYPE.VIDEO}`;
-		return (): void => removeTileCeiling(meetingId, key);
-	}, [meetingId, publishesCeiling, removeTileCeiling, userId]);
-
 	return (
 		<CustomTile
 			background={'text'}
 			data-testid="tile"
+			data-user-id={userId}
+			data-type={isScreenShare ? STREAM_TYPE.SCREEN : STREAM_TYPE.VIDEO}
+			data-talking={userIsTalking && !isScreenShare}
 			width="100%"
 			ref={hoverRef}
 			$isHovering={isHoovering}
@@ -339,6 +283,8 @@ const Tile: React.FC<TileProps> = ({
 				isHandRaised={userHasHandRaised}
 			/>
 			<VideoEl
+				data-testid="tile_video"
+				data-track-attached={!modalProps && !!track}
 				playsInline
 				autoPlay
 				muted={modalProps ? modalProps.streamMuted : true}
