@@ -32,7 +32,6 @@ export type ActiveMeetingSlice = {
 	setBackgroundStream: (stream: MediaStream) => void;
 	removeBackgroundStream: () => void;
 	setBackgroundImage: (image: VirtualBackgroundType) => void;
-	setUserWithHandRaised: (userId: string, isRaised: boolean) => void;
 };
 
 export type ActiveMeeting = {
@@ -44,7 +43,6 @@ export type ActiveMeeting = {
 	meetingViewSelected: MeetingViewType;
 	isCarouselVisible: boolean;
 	virtualBackground: VirtualBackground;
-	usersWithHandRaised: string[];
 	pinnedTile?: PinnedTile;
 };
 
@@ -119,3 +117,8 @@ export enum VirtualBackgroundType {
 	COWORKING = 'Coworking',
 	IVY = 'Ivy'
 }
+
+export type MediaIntent = {
+	audioStreamEnabled: boolean;
+	videoStreamEnabled: boolean;
+};

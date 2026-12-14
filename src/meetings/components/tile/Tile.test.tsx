@@ -11,8 +11,9 @@ import { ConnectionQuality, Track } from 'livekit-client';
 
 import Tile from './Tile';
 import * as useContainerDimensionsModule from '../../../hooks/useContainerDimensions';
+import * as meetingsApi from '../../../network/apis/MeetingsApi';
 import useStore from '../../../store/Store';
-import { createMockRemoteTrack } from '../../../tests/createLiveKitMock';
+import { createMockRemoteTrack, setMockCallState } from '../../../tests/createLiveKitMock';
 import {
 	createMockMeeting,
 	createMockMember,
@@ -176,8 +177,7 @@ describe('Tile test - on meeting', () => {
 	test('My tile - audio and video on ', async () => {
 		const store: RootStore = useStore.getState();
 		store.meetingConnection(meeting.id, { enabled: true });
-		store.changeStreamStatus(meeting.id, user1.id, STREAM_TYPE.AUDIO, true);
-		store.changeStreamStatus(meeting.id, user1.id, STREAM_TYPE.VIDEO, true);
+		setMockCallState(meeting.id, user1.id, { audio: true, video: true });
 		setup(<Tile userId={user1.id} meetingId={meeting.id} />);
 		expect(screen.queryByTestId(iconMicOffOutline)).not.toBeInTheDocument();
 		expect(screen.queryByTestId(iconVideoOffOutline)).not.toBeInTheDocument();
@@ -203,8 +203,7 @@ describe('Tile test - on meeting', () => {
 	test('User tile - audio and video on ', async () => {
 		const store = useStore.getState();
 		store.meetingConnection(meeting.id, { enabled: true });
-		store.changeStreamStatus(meeting.id, user2.id, STREAM_TYPE.AUDIO, true);
-		store.changeStreamStatus(meeting.id, user2.id, STREAM_TYPE.VIDEO, true);
+		setMockCallState(meeting.id, user2.id, { audio: true, video: true });
 		setup(<Tile userId={user2.id} meetingId={meeting.id} />);
 		// the logged user is a moderator, so he can see the mute button
 		const micIcons = await screen.findAllByTestId(iconMicOffOutline);
@@ -236,7 +235,7 @@ describe('Tile test - on meeting', () => {
 		setup(<Tile userId={user1.id} meetingId={meeting.id} />);
 
 		act(() => {
-			useStore.getState().setUserWithHandRaised(user1.id, true);
+			setMockCallState(meeting.id, user1.id, { handRaisedAt: new Date().toISOString() });
 		});
 
 		expect(screen.getByTestId('tile_outline')).toHaveStyle('outline: 0.125rem solid #ffc107;');
@@ -399,10 +398,10 @@ describe('Tile zoom', () => {
 
 describe('Tile actions', () => {
 	test('mute for all appears and works if I am a moderator', async () => {
+		const spyOnMute = vi.spyOn(meetingsApi, 'muteParticipant');
 		const store = useStore.getState();
 		store.meetingConnection(meeting.id, { enabled: true });
-		store.changeStreamStatus(meeting.id, user2.id, STREAM_TYPE.AUDIO, true);
-		store.changeStreamStatus(meeting.id, user2.id, STREAM_TYPE.VIDEO, true);
+		setMockCallState(meeting.id, user2.id, { audio: true, video: true });
 
 		const { user } = setup(<Tile userId={user2.id} meetingId={meeting.id} />);
 
@@ -419,6 +418,7 @@ describe('Tile actions', () => {
 
 		await user.click(confirmButton);
 
+		expect(spyOnMute).toHaveBeenCalledWith(meeting.id, user2.id);
 		// the only icon is the one that appears when a user is muted
 		expect(await screen.findAllByTestId(iconMicOffOutline)).toHaveLength(1);
 	});
@@ -426,8 +426,7 @@ describe('Tile actions', () => {
 	test('mute for all does not appear if it is my tile', async () => {
 		const store = useStore.getState();
 		store.meetingConnection(meeting.id, { enabled: true });
-		store.changeStreamStatus(meeting.id, user1.id, STREAM_TYPE.AUDIO, true);
-		store.changeStreamStatus(meeting.id, user1.id, STREAM_TYPE.VIDEO, true);
+		setMockCallState(meeting.id, user1.id, { audio: true, video: true });
 		const { user } = setup(<Tile userId={user1.id} meetingId={meeting.id} />);
 
 		await user.hover(screen.getByTestId('tile'));
@@ -438,8 +437,7 @@ describe('Tile actions', () => {
 	test('mute for all does not appear if I am not a moderator', async () => {
 		const store = useStore.getState();
 		store.meetingConnection(meeting.id, { enabled: true });
-		store.changeStreamStatus(meeting.id, user1.id, STREAM_TYPE.AUDIO, true);
-		store.changeStreamStatus(meeting.id, user1.id, STREAM_TYPE.VIDEO, true);
+		setMockCallState(meeting.id, user1.id, { audio: true, video: true });
 		const { user } = setup(<Tile userId={user1.id} meetingId={meeting.id} />);
 
 		await user.hover(screen.getByTestId('tile'));
@@ -454,7 +452,7 @@ describe('Tile — LiveKit video track', () => {
 	const setupRemoteVideo = (muted = false): ReturnType<typeof createMockRemoteTrack> => {
 		const store = useStore.getState();
 		store.meetingConnection(meeting.id, { enabled: true });
-		store.changeStreamStatus(meeting.id, user2.id, STREAM_TYPE.VIDEO, true);
+		setMockCallState(meeting.id, user2.id, { video: true });
 		const track = createMockRemoteTrack(Track.Source.Camera);
 		store.setMediaTrack(meeting.id, user2.id, STREAM_TYPE.VIDEO, track, muted);
 		return track;
@@ -493,7 +491,7 @@ describe('Tile — LiveKit video track', () => {
 
 	test('the track is not attached while the participant video flag is off', () => {
 		const track = setupRemoteVideo();
-		useStore.getState().changeStreamStatus(meeting.id, user2.id, STREAM_TYPE.VIDEO, false);
+		setMockCallState(meeting.id, user2.id, { video: false });
 		setup(<Tile userId={user2.id} meetingId={meeting.id} />);
 		expect(track.attach).not.toHaveBeenCalled();
 	});

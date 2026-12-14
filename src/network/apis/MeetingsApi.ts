@@ -3,23 +3,22 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
-import { chain, find } from 'lodash';
+import { find } from 'lodash';
 import { lte } from 'semver';
 
 import { getMeetingByRoomId } from '../../store/selectors/MeetingSelectors';
 import useStore from '../../store/Store';
 import {
 	CreateMeetingData,
-	JoinSettings,
 	MediaConnection,
 	MeetingBe,
 	MeetingType
 } from '../../types/network/models/meetingBeTypes';
-import { MeetingAccordionType, STREAM_TYPE } from '../../types/store/ActiveMeetingTypes';
+import { MediaIntent, MeetingAccordionType } from '../../types/store/ActiveMeetingTypes';
 import { RoomType } from '../../types/store/RoomTypes';
 import { UserType } from '../../types/store/UserTypes';
 import { BrowserUtils } from '../../utils/BrowserUtils';
-import { dateToTimestamp, formatDate } from '../../utils/dateUtils';
+import { formatDate } from '../../utils/dateUtils';
 import { fetchAPI, RequestType } from '../../utils/FetchUtils';
 import { deleteRoomMember } from '../index';
 
@@ -59,55 +58,46 @@ export const getWaitingList = (meetingId: string): Promise<{ users: string[] }> 
 
 export const joinMeeting = (
 	meetingId: string,
-	settings: JoinSettings,
+	settings: MediaIntent,
 	devicesId: { audioDevice?: string; videoDevice?: string }
 ): Promise<{ status: 'ACCEPTED' | 'WAITING' }> =>
-	fetchAPI<{ status: 'ACCEPTED' | 'WAITING' }>(
-		`meetings/${meetingId}/join`,
-		RequestType.POST,
-		settings
-	).then((resp) => {
-		if (resp.status === 'ACCEPTED') {
-			useStore
-				.getState()
-				.meetingConnection(
-					meetingId,
-					{ enabled: settings.audioStreamEnabled, deviceId: devicesId.audioDevice },
-					{ enabled: settings.videoStreamEnabled, deviceId: devicesId.videoDevice }
-				);
-			useStore.getState().activeMeeting?.mediaSession.connect();
-			return getMeetingByMeetingId(meetingId).then((meeting) => {
-				if (meeting.meetingType === MeetingType.SCHEDULED) {
-					const room = find(useStore.getState().rooms, (room) => room.meetingId === meetingId);
-					const iAmOwner = find(
-						room?.members,
-						(member) => member.userId === useStore.getState().session.id && member.owner
+	fetchAPI<{ status: 'ACCEPTED' | 'WAITING' }>(`meetings/${meetingId}/join`, RequestType.POST).then(
+		(resp) => {
+			if (resp.status === 'ACCEPTED') {
+				useStore
+					.getState()
+					.meetingConnection(
+						meetingId,
+						{ enabled: settings.audioStreamEnabled, deviceId: devicesId.audioDevice },
+						{ enabled: settings.videoStreamEnabled, deviceId: devicesId.videoDevice }
 					);
-					if (iAmOwner) {
-						getWaitingList(meetingId).then(({ users }) => {
-							// Nothing else tells the moderator about the users who were already waiting
-							if (users.length > 0) {
-								useStore.getState().setMeetingSidebarStatus(MeetingAccordionType.GENERAL, true);
-							}
-						});
+				useStore.getState().activeMeeting?.mediaSession.connect();
+				return getMeetingByMeetingId(meetingId).then((meeting) => {
+					if (meeting.meetingType === MeetingType.SCHEDULED) {
+						const room = find(useStore.getState().rooms, (room) => room.meetingId === meetingId);
+						const iAmOwner = find(
+							room?.members,
+							(member) => member.userId === useStore.getState().session.id && member.owner
+						);
+						if (iAmOwner) {
+							getWaitingList(meetingId).then(({ users }) => {
+								// Nothing else tells the moderator about the users who were already waiting
+								if (users.length > 0) {
+									useStore.getState().setMeetingSidebarStatus(MeetingAccordionType.GENERAL, true);
+								}
+							});
+						}
 					}
-				}
-				chain(meeting.participants)
-					.filter((p) => p.handRaisedAt !== undefined)
-					.sortBy((p) => dateToTimestamp(new Date(p.handRaisedAt ?? new Date())))
-					.each((participant) => {
-						useStore.getState().setUserWithHandRaised(participant.userId, true);
-					})
-					.value();
-				return resp;
-			});
+					return resp;
+				});
+			}
+			return resp;
 		}
-		return resp;
-	});
+	);
 
 export const enterMeeting = (
 	roomId: string,
-	settings: JoinSettings,
+	settings: MediaIntent,
 	devicesId: { audioDevice?: string; videoDevice?: string }
 ): Promise<string> => {
 	const meeting = getMeetingByRoomId(useStore.getState(), roomId);
@@ -179,21 +169,11 @@ export const deleteMeeting = (meetingId: string): Promise<Response> =>
 		return resp;
 	});
 
-export const updateAudioStreamStatus = (
-	meetingId: string,
-	enabled: boolean,
-	userToModerate?: string
-): Promise<Response> =>
-	fetchAPI(`meetings/${meetingId}/audio`, RequestType.PUT, { enabled, userToModerate });
+export const muteParticipant = (meetingId: string, userToModerate: string): Promise<Response> =>
+	fetchAPI(`meetings/${meetingId}/audio`, RequestType.PUT, { enabled: false, userToModerate });
 
 export const kickParticipant = (meetingId: string, userId: string): Promise<Response> =>
 	fetchAPI(`meetings/${meetingId}/kick`, RequestType.POST, { userToModerate: userId });
-
-export const updateMediaOffer = (
-	meetingId: string,
-	type: STREAM_TYPE,
-	enabled: boolean
-): Promise<Response> => fetchAPI(`meetings/${meetingId}/media`, RequestType.PUT, { type, enabled });
 
 export const getMediaConnection = (meetingId: string): Promise<MediaConnection> =>
 	fetchAPI<MediaConnection>(`meetings/${meetingId}/media/connection`, RequestType.GET);
@@ -238,8 +218,12 @@ export const raiseHand = (
 	meetingId: string,
 	value: boolean,
 	userToModerate?: string
-): Promise<Response> =>
-	fetchAPI(`meetings/${meetingId}/hand`, RequestType.PUT, { raised: value, userToModerate });
+): Promise<Response> => {
+	if (!value && !userToModerate) {
+		useStore.getState().activeMeeting?.mediaSession.expectOwnHandLowered();
+	}
+	return fetchAPI(`meetings/${meetingId}/hand`, RequestType.PUT, { raised: value, userToModerate });
+};
 
 export const createGuestAccount = (
 	name: string
