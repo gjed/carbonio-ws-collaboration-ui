@@ -101,7 +101,7 @@ const MeetingSkeleton = (): ReactElement => {
 								<MeetingActionsBar />
 							</ViewToDisplay>
 						</ViewContainer>
-						{isVirtualBackgroundVisible && <VirtualBackground meetingId={meetingId} />}
+						{isVirtualBackgroundVisible && <VirtualBackground />}
 					</SkeletonContainer>
 				</IdleChromeContext.Provider>
 			}
