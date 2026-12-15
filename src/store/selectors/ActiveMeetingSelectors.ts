@@ -7,7 +7,6 @@
 import { getNumberOfScreens } from './MeetingSelectors';
 import MeetingMediaSession from '../../network/media/MeetingMediaSession';
 import {
-	ActiveMeeting,
 	MeetingAccordionType,
 	MeetingChatVisibility,
 	MeetingViewType,
@@ -16,14 +15,6 @@ import {
 } from '../../types/store/ActiveMeetingTypes';
 import { RootStore } from '../../types/store/StoreTypes';
 import { getRegisteredMediaSession } from '../LiveObjectRegistry';
-
-export const getActiveMeeting = (
-	store: RootStore,
-	meetingId: string
-): ActiveMeeting | undefined => {
-	if (store.activeMeeting?.meetingId === meetingId) return store.activeMeeting;
-	return undefined;
-};
 
 export const getMediaSession = (store: RootStore): MeetingMediaSession | undefined =>
 	getRegisteredMediaSession(store.activeMeeting?.mediaSessionId);
