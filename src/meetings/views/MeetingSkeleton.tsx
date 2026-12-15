@@ -14,6 +14,8 @@ import useIdleChrome, { IdleChromeContext } from '../../hooks/useIdleChrome';
 import usePiPWindow from '../../hooks/usePipWindow';
 import { getMeetingViewSelected } from '../../store/selectors/ActiveMeetingSelectors';
 import { getNumberOfTiles } from '../../store/selectors/MeetingSelectors';
+import { getAttribute, getUserId } from '../../store/selectors/SessionSelectors';
+import { getIsUserGuest } from '../../store/selectors/UsersSelectors';
 import useStore from '../../store/Store';
 import { MeetingViewType } from '../../types/store/ActiveMeetingTypes';
 import CinemaMode from '../components/cinemaMode/CinemaMode';
@@ -45,9 +47,14 @@ export type MeetingViewProps = {
 
 const MeetingSkeleton = (): ReactElement => {
 	const { meetingId } = useContext(RouterContext);
+	const myUserId = useStore(getUserId);
 
 	const meetingViewSelected = useStore(getMeetingViewSelected);
 	const numberOfTiles = useStore((store) => getNumberOfTiles(store, meetingId!));
+	const virtualBackgroundEnabled = useStore((store) =>
+		getAttribute(store, 'virtualBackgroundEnabled')
+	);
+	const isUserGuest = useStore((store) => getIsUserGuest(store, myUserId ?? ''));
 
 	const skeletonRef = useRef<HTMLDivElement>(null);
 	const streamsWrapperRef = useRef<HTMLDivElement>(null);
@@ -62,6 +69,11 @@ const MeetingSkeleton = (): ReactElement => {
 		}
 		return meetingViewSelected === MeetingViewType.CINEMA ? CinemaMode : GridMode;
 	}, [meetingViewSelected, numberOfTiles]);
+
+	const isVirtualBackgroundVisible = useMemo(
+		() => virtualBackgroundEnabled ?? isUserGuest,
+		[virtualBackgroundEnabled, isUserGuest]
+	);
 
 	const { pipWindow } = usePiPWindow();
 
@@ -89,7 +101,7 @@ const MeetingSkeleton = (): ReactElement => {
 								<MeetingActionsBar />
 							</ViewToDisplay>
 						</ViewContainer>
-						<VirtualBackground />
+						{isVirtualBackgroundVisible && <VirtualBackground meetingId={meetingId} />}
 					</SkeletonContainer>
 				</IdleChromeContext.Provider>
 			}
