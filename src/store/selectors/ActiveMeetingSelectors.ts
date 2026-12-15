@@ -5,6 +5,7 @@
  */
 
 import { getNumberOfScreens } from './MeetingSelectors';
+import MeetingMediaSession from '../../network/media/MeetingMediaSession';
 import {
 	ActiveMeeting,
 	MeetingAccordionType,
@@ -14,6 +15,7 @@ import {
 	VirtualBackgroundType
 } from '../../types/store/ActiveMeetingTypes';
 import { RootStore } from '../../types/store/StoreTypes';
+import { getRegisteredMediaSession } from '../LiveObjectRegistry';
 
 export const getActiveMeeting = (
 	store: RootStore,
@@ -22,6 +24,9 @@ export const getActiveMeeting = (
 	if (store.activeMeeting?.meetingId === meetingId) return store.activeMeeting;
 	return undefined;
 };
+
+export const getMediaSession = (store: RootStore): MeetingMediaSession | undefined =>
+	getRegisteredMediaSession(store.activeMeeting?.mediaSessionId);
 
 export const getMeetingSidebarStatus = (store: RootStore): boolean =>
 	!!store.activeMeeting?.sidebarStatus[MeetingAccordionType.GENERAL];

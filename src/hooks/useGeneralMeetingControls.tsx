@@ -16,7 +16,7 @@ import useRouting from './useRouting';
 import { PAGE_INFO_TYPE } from '../meetings/contexts/routerContext';
 import { getMeetingByMeetingId, leaveMeetingOnPageLeave } from '../network';
 import useTiles from './useTiles';
-import { getMeetingViewSelected } from '../store/selectors/ActiveMeetingSelectors';
+import { getMediaSession, getMeetingViewSelected } from '../store/selectors/ActiveMeetingSelectors';
 import {
 	getMediaConnectionState,
 	getMediaParticipants
@@ -191,7 +191,7 @@ const useGeneralMeetingControls = (meetingId: string): void => {
 
 	const isLeavingMeeting = useCallback((): boolean => {
 		const { activeMeeting } = useStore.getState();
-		return activeMeeting?.meetingId !== meetingId || activeMeeting.mediaSession.closed;
+		return activeMeeting?.meetingId !== meetingId || !!getMediaSession(useStore.getState())?.closed;
 	}, [meetingId]);
 
 	// A clash also reports the user as left, so leave only when WSC no longer lists the user

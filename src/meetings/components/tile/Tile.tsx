@@ -15,11 +15,11 @@ import TileHoverContainer, { HoverContainer } from './TileHoverContainer';
 import TileUserInfo from './TileUserInfo';
 import TileZoomControls from './TileZoomControls';
 import useContainerDimensions from '../../../hooks/useContainerDimensions';
+import { useMediaTrack } from '../../../hooks/useMediaTrack';
 import useMuteForAll from '../../../hooks/useMuteForAll';
 import usePinnedTile from '../../../hooks/usePinnedTile';
 import useZoomPan from '../../../hooks/useZoomPan';
 import {
-	getMediaTrack,
 	getParticipantAudioStatus,
 	getParticipantVideoStatus,
 	getUserHasHandRaised,
@@ -138,8 +138,10 @@ const Tile: React.FC<TileProps> = ({
 	const videoStatus = useStore((store) => getParticipantVideoStatus(store, meetingId, userId));
 	const userIsTalking = useStore((store) => getUserIsTalking(store, userId ?? ''));
 	const userHasHandRaised = useStore((store) => getUserHasHandRaised(store, userId ?? ''));
-	const mediaTrack = useStore((store) =>
-		getMediaTrack(store, meetingId, userId, isScreenShare ? STREAM_TYPE.SCREEN : STREAM_TYPE.VIDEO)
+	const mediaTrack = useMediaTrack(
+		meetingId,
+		userId,
+		isScreenShare ? STREAM_TYPE.SCREEN : STREAM_TYPE.VIDEO
 	);
 
 	const [isHoovering, setIsHoovering] = useState<boolean>(false);
