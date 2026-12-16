@@ -156,7 +156,7 @@ describe('Meetings API', () => {
 			expect(getMockRoom(getMediaSession(store)).connect).toHaveBeenCalledWith(
 				expect.stringMatching(/^wss:\/\/.*\/services\/videoserver$/),
 				mediaConnection.token,
-				{ rtcConfig: { iceServers: [] } }
+				{ rtcConfig: { iceServers: [] }, autoSubscribe: false }
 			)
 		);
 	});
