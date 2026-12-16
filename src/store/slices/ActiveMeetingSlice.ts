@@ -16,6 +16,7 @@ import {
 	MeetingViewType,
 	PinnedTile,
 	STREAM_TYPE,
+	Subscription,
 	VirtualBackgroundType
 } from '../../types/store/ActiveMeetingTypes';
 import { RootStore } from '../../types/store/StoreTypes';
@@ -172,6 +173,11 @@ export const useActiveMeetingSlice: StateCreator<
 			false,
 			'AM/SET_VIEW_TYPE'
 		);
+	},
+	setUpdateSubscription: (meetingId: string, subscriptions: Subscription[]): void => {
+		const { activeMeeting } = get();
+		if (activeMeeting?.meetingId !== meetingId) return;
+		getRegisteredMediaSession(activeMeeting.mediaSessionId)?.setDesiredSubscriptions(subscriptions);
 	},
 	setIsCarouseVisible: (status: boolean): void => {
 		set(

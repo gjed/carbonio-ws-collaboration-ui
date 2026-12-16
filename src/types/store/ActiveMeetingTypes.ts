@@ -24,6 +24,7 @@ export type ActiveMeetingSlice = {
 	setMeetingSidebarStatus: (sidebarType: MeetingAccordionType, status: boolean) => void;
 	setMeetingChatVisibility: (visibilityStatus: MeetingChatVisibility) => void;
 	setMeetingViewSelected: (viewType: MeetingViewType) => void;
+	setUpdateSubscription: (meetingId: string, subscriptions: Subscription[]) => void;
 	setIsCarouseVisible: (status: boolean) => void;
 	setPinnedTile: (tile: PinnedTile | undefined) => void;
 	pinNewScreen: (userId: string) => void;
@@ -92,6 +93,8 @@ export type TileData = {
 	type: STREAM_TYPE;
 	creationDate?: string;
 };
+
+export type Subscription = Pick<TileData, 'userId' | 'type'>;
 
 export type PinnedTile = TileData & {
 	previousViewType?: MeetingViewType;
