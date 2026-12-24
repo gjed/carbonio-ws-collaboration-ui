@@ -1,3 +1,63 @@
+## [0.20.25](https://github.com/zextras/carbonio-ws-collaboration-ui/compare/v0.20.24...v0.20.25) (2026-12-22)
+
+### Other changes
+
+* **deps:** update dependency zextras/jenkins-lib-common to v5.7.3 ([#921](https://github.com/zextras/carbonio-ws-collaboration-ui/issues/921)) ([84ab836](https://github.com/zextras/carbonio-ws-collaboration-ui/commit/84ab83616c301dbe86667a39c7373022b60c50bb))
+
+## [0.20.24](https://github.com/zextras/carbonio-ws-collaboration-ui/compare/v0.20.23...v0.20.24) (2026-12-22)
+
+### Other changes
+
+* **deps:** update dependency zextras/jenkins-lib-common to v5.6.11 ([#920](https://github.com/zextras/carbonio-ws-collaboration-ui/issues/920)) ([1cbe7b2](https://github.com/zextras/carbonio-ws-collaboration-ui/commit/1cbe7b21a1c229b457f7f09f42640c2b54d1958c))
+
+## [0.20.23](https://github.com/zextras/carbonio-ws-collaboration-ui/compare/v0.20.22...v0.20.23) (2026-12-21)
+
+### Other changes
+
+* **deps:** lock file maintenance ([#919](https://github.com/zextras/carbonio-ws-collaboration-ui/issues/919)) ([afedadc](https://github.com/zextras/carbonio-ws-collaboration-ui/commit/afedadccc8bc35698ad49b90dc2fd0a20fa38c71))
+
+## [0.20.22](https://github.com/zextras/carbonio-ws-collaboration-ui/compare/v0.20.21...v0.20.22) (2026-12-21)
+
+### Other changes
+
+* **deps:** lock file maintenance ([#918](https://github.com/zextras/carbonio-ws-collaboration-ui/issues/918)) ([40211af](https://github.com/zextras/carbonio-ws-collaboration-ui/commit/40211afb3ab608cc545d5af5b3c336be00f7003e))
+
+## [0.20.21](https://github.com/zextras/carbonio-ws-collaboration-ui/compare/v0.20.20...v0.20.21) (2026-12-21)
+
+### Other changes
+
+* **deps:** update devdependencies (weekly) ([#916](https://github.com/zextras/carbonio-ws-collaboration-ui/issues/916)) ([4d9da64](https://github.com/zextras/carbonio-ws-collaboration-ui/commit/4d9da640c99da0cd0c74225a674ab60db65d6a04))
+
+## [0.20.20](https://github.com/zextras/carbonio-ws-collaboration-ui/compare/v0.20.19...v0.20.20) (2026-12-21)
+
+### Other changes
+
+* **deps:** lock file maintenance ([#917](https://github.com/zextras/carbonio-ws-collaboration-ui/issues/917)) ([51508df](https://github.com/zextras/carbonio-ws-collaboration-ui/commit/51508df511ad4cf580d0699540d21ba6946f7232))
+
+## [0.20.19](https://github.com/zextras/carbonio-ws-collaboration-ui/compare/v0.20.18...v0.20.19) (2026-12-21)
+
+### Other changes
+
+* **deps:** update dependency zextras/jenkins-lib-common to v5.6.10 ([#915](https://github.com/zextras/carbonio-ws-collaboration-ui/issues/915)) ([c6a1a0d](https://github.com/zextras/carbonio-ws-collaboration-ui/commit/c6a1a0d59a49907f0f04bdc8eb97537d7a931095))
+
+## [0.20.18](https://github.com/zextras/carbonio-ws-collaboration-ui/compare/v0.20.17...v0.20.18) (2026-12-15)
+
+### Other changes
+
+* **deps:** update dependency zextras/jenkins-lib-common to v5.6.9 ([#913](https://github.com/zextras/carbonio-ws-collaboration-ui/issues/913)) ([7723f57](https://github.com/zextras/carbonio-ws-collaboration-ui/commit/7723f57e11ff3b671aa47753e2c27fa2abf0280e))
+
+## [0.20.17](https://github.com/zextras/carbonio-ws-collaboration-ui/compare/v0.20.16...v0.20.17) (2026-12-15)
+
+### Other changes
+
+* **deps:** update dependency zextras/jenkins-lib-common to v5.6.8 ([#910](https://github.com/zextras/carbonio-ws-collaboration-ui/issues/910)) ([5b3672b](https://github.com/zextras/carbonio-ws-collaboration-ui/commit/5b3672b0d5aed7ea0f788195da91b19ecffcee5d))
+
+## [0.20.16](https://github.com/zextras/carbonio-ws-collaboration-ui/compare/v0.20.15...v0.20.16) (2026-12-15)
+
+### Other changes
+
+* **deps:** lock file maintenance ([#909](https://github.com/zextras/carbonio-ws-collaboration-ui/issues/909)) ([02553e2](https://github.com/zextras/carbonio-ws-collaboration-ui/commit/02553e254cc6fe391b008ee1e428de5d3fa20f5f))
+
 ## [0.20.15](https://github.com/zextras/carbonio-ws-collaboration-ui/compare/v0.20.14...v0.20.15) (2026-12-14)
 
 ### Other changes
