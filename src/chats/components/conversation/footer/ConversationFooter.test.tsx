@@ -325,6 +325,15 @@ describe('ConversationFooter', () => {
 		expect(textArea).not.toHaveFocus();
 	});
 
+	test('Tab inside a fence counts as typing', async () => {
+		const sendIsWriting = vi.spyOn(xmppClient, 'sendIsWriting');
+		useStore.getState().setDraftMessage(mockedRoom.id, '```\na');
+		const { user } = storeSetupAdvanced();
+		await user.type(screen.getByRole('textbox'), '{Tab}');
+		expect(screen.getByRole('textbox')).toHaveValue('```\na\t');
+		expect(sendIsWriting).toHaveBeenCalledWith(mockedRoom.id);
+	});
+
 	test('User can reply to a message attaching a file', async () => {
 		const store = useStore.getState();
 		// Set reply message
