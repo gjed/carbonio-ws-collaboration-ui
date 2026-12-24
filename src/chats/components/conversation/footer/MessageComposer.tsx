@@ -27,6 +27,7 @@ import { debounce, forEach, throttle } from 'lodash';
 import { useTranslation } from 'react-i18next';
 
 import AttachmentSelector from './AttachmentSelector';
+import CodeSnippetSelector from './CodeSnippetSelector';
 import DeleteMessageModal from './DeleteMessageModal';
 import EmojiSelector from './EmojiSelector';
 import MessageArea from './MessageArea';
@@ -278,6 +279,17 @@ const MessageComposer: React.FC<ConversationMessageComposerProps> = ({
 		[roomId, unsetReferenceMessage]
 	);
 
+	const sendText = useCallback(
+		(message: string): void => {
+			if (referenceMessage && completeReferenceMessage?.type === MessageType.TEXT_MSG) {
+				actionToPerformBasedOnType(referenceMessage, message, completeReferenceMessage);
+			} else {
+				xmppClient.sendChatMessage(roomId, message);
+			}
+		},
+		[roomId, referenceMessage, completeReferenceMessage, actionToPerformBasedOnType]
+	);
+
 	const sendMessage = useCallback((): void => {
 		sendStopWriting();
 		const message = textMessage.trim();
@@ -309,24 +321,13 @@ const MessageComposer: React.FC<ConversationMessageComposerProps> = ({
 					setDraftMessage(roomId, message);
 					setIsUploading(false);
 				});
-		} else if (referenceMessage && completeReferenceMessage?.type === MessageType.TEXT_MSG) {
-			actionToPerformBasedOnType(referenceMessage, message, completeReferenceMessage);
-			setDraftMessage(roomId);
-			setTextMessage('');
 		} else {
-			xmppClient.sendChatMessage(roomId, message);
+			sendText(message);
 			setDraftMessage(roomId);
 			setTextMessage('');
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [
-		roomId,
-		textMessage,
-		sendStopWriting,
-		referenceMessage,
-		completeReferenceMessage,
-		filesToUploadArray
-	]);
+	}, [roomId, textMessage, sendStopWriting, sendText, referenceMessage, filesToUploadArray]);
 
 	// Set focus on input after closing DeleteMessageModal
 	useEffect(() => {
@@ -488,6 +489,11 @@ const MessageComposer: React.FC<ConversationMessageComposerProps> = ({
 			padding={{ all: 'small' }}
 		>
 			<EmojiSelector messageInputRef={messageInputRef} setMessage={setTextMessage} />
+			{!isUploading &&
+				!filesToUploadArray &&
+				referenceMessage?.actionType !== messageActionType.EDIT && (
+					<CodeSnippetSelector key={roomId} roomId={roomId} sendText={sendText} />
+				)}
 			<MessageArea
 				roomId={roomId}
 				textareaRef={messageInputRef}

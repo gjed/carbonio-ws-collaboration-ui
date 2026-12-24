@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { InlineToken, parseBlocks, parseInline, toPlainText } from './markdownLite';
+import { buildFence, InlineToken, parseBlocks, parseInline, toPlainText } from './markdownLite';
 
 const textOf = (tokens: InlineToken[]): string =>
 	tokens
@@ -136,6 +136,36 @@ describe('markdownLite', () => {
 			['', '']
 		])('%j becomes %j', (source, expected) => {
 			expect(toPlainText(source)).toBe(expected);
+		});
+	});
+
+	describe('buildFence', () => {
+		test('writes the language on the opening line', () => {
+			expect(buildFence('python', 'print(1)')).toBe('```python\nprint(1)\n```');
+		});
+
+		test('a code without closing fences is sent as it is', () => {
+			const code = '```js\nconst fence = "```";\n// ``` js';
+			expect(buildFence('', code)).toBe(`\`\`\`\n${code}\n\`\`\``);
+		});
+
+		test.each([
+			'\tif a:\n\t\tb()\n',
+			'\n\n  indented\n\n',
+			'one ``` two',
+			'```',
+			'```js\na\n```\nb\n```',
+			'  ```  \n   ```',
+			'\\```\n\\\\```',
+			'- not a list\n> not a quote\n\\*'
+		])('%j survives the round trip', (code) => {
+			expect(parseBlocks(buildFence('md', code))).toEqual([
+				{ type: 'codeBlock', language: 'md', code }
+			]);
+		});
+
+		test('line endings are normalised', () => {
+			expect(buildFence('', 'a\r\n```\r\nb')).toBe('```\na\n\\```\nb\n```');
 		});
 	});
 });
