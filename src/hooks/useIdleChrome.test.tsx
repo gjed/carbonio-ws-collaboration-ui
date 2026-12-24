@@ -7,11 +7,11 @@ import React, { useRef } from 'react';
 
 import { act, fireEvent, screen } from '@testing-library/react';
 
-import useIdleChrome, { IDLE_CHROME_ATTRIBUTE } from './useIdleChrome';
+import useIdleChrome, { IDLE_CHROME_ATTRIBUTE, OPEN_MENU_ATTRIBUTE } from './useIdleChrome';
 import { setup } from '../tests/test-utils';
 import { fadeWhenIdle } from '../utils/styleUtils';
 
-const Meeting = (): React.JSX.Element => {
+const Meeting = ({ isMenuOpen = false }): React.JSX.Element => {
 	const rootRef = useRef<HTMLDivElement>(null);
 	const isVisible = useIdleChrome(rootRef);
 	return (
@@ -22,6 +22,7 @@ const Meeting = (): React.JSX.Element => {
 				<div
 					data-testid="controls"
 					{...IDLE_CHROME_ATTRIBUTE}
+					{...(isMenuOpen && OPEN_MENU_ATTRIBUTE)}
 					style={{ visibility: isVisible ? 'visible' : 'hidden' }}
 				>
 					<button type="button">Mute</button>
@@ -74,6 +75,23 @@ describe('useIdleChrome', () => {
 		pointer('pointerdown', screen.getByTestId('video'), 'touch');
 		expect(screen.getByTestId('controls')).toBeVisible();
 		pointer('pointerdown', screen.getByText('Mute'), 'touch');
+		wait(2500);
+		expect(screen.getByTestId('controls')).not.toBeVisible();
+	});
+
+	test('after a touch the controls stay visible until the open menu is closed', () => {
+		const { rerender } = setup(<Meeting isMenuOpen />);
+		pointer('pointerdown', screen.getByText('Mute'), 'touch');
+		wait(10000);
+		expect(screen.getByTestId('controls')).toBeVisible();
+		rerender(<Meeting />);
+		wait(2500);
+		expect(screen.getByTestId('controls')).not.toBeVisible();
+	});
+
+	test('a mouse which leaves an open menu lets the controls disappear', () => {
+		setup(<Meeting isMenuOpen />);
+		pointer('pointermove', screen.getByTestId('video'), 'mouse');
 		wait(2500);
 		expect(screen.getByTestId('controls')).not.toBeVisible();
 	});

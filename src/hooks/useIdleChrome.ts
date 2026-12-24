@@ -11,6 +11,10 @@ const IDLE_TIMEOUT = 2000;
 // Set on the elements which keep the controls visible while the pointer or the keyboard focus is on them
 export const IDLE_CHROME_ATTRIBUTE = { 'data-idle-chrome': true };
 
+// Set while a menu is open: a finger does not rest on it, so on a touch screen nothing else tells that
+// the user is reading it
+export const OPEN_MENU_ATTRIBUTE = { 'data-idle-chrome-open-menu': true };
+
 // Visible by default, so a control rendered outside a meeting view never disappears
 export const IdleChromeContext = createContext(true);
 
@@ -29,6 +33,7 @@ const useIdleChrome = (rootRef: RefObject<HTMLElement>): boolean => {
 		let timeout: ReturnType<typeof setTimeout>;
 		let hoveredElement: Element | null = null;
 		let isUsingKeyboard = false;
+		let isUsingTouch = false;
 
 		// Menus and modals are rendered outside the meeting view
 		const isChrome = (element: Element | null): boolean =>
@@ -42,7 +47,8 @@ const useIdleChrome = (rootRef: RefObject<HTMLElement>): boolean => {
 			timeout = setTimeout(() => {
 				if (
 					isChrome(hoveredElement) ||
-					(isUsingKeyboard && isChrome(ownerDocument.activeElement))
+					(isUsingKeyboard && isChrome(ownerDocument.activeElement)) ||
+					(isUsingTouch && root.querySelector('[data-idle-chrome-open-menu]'))
 				) {
 					hideWhenIdle();
 				} else {
@@ -58,7 +64,8 @@ const useIdleChrome = (rootRef: RefObject<HTMLElement>): boolean => {
 
 		const handlePointer = (event: PointerEvent): void => {
 			// A finger does not rest on an element as a mouse does
-			hoveredElement = event.pointerType === 'touch' ? null : (event.target as Element);
+			isUsingTouch = event.pointerType === 'touch';
+			hoveredElement = isUsingTouch ? null : (event.target as Element);
 			if (event.type === 'pointerdown') isUsingKeyboard = false;
 			show();
 		};
