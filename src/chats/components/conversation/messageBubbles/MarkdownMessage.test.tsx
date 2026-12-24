@@ -6,9 +6,11 @@
 
 import React from 'react';
 
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 
+import { DARK_CODE_COLORS, LIGHT_CODE_COLORS } from './codeColors';
 import MarkdownMessage from './MarkdownMessage';
+import { mockDarkReaderIsEnabled } from '../../../../../__mocks__/darkreader';
 import { setup } from '../../../../tests/test-utils';
 
 const EXAMPLE_URL = 'https://example.com';
@@ -69,8 +71,9 @@ describe('MarkdownMessage', () => {
 		expect(quote.closest('blockquote')).not.toBeNull();
 	});
 
-	test('renders fenced code block with language label', () => {
+	test('renders fenced code block with language label', async () => {
 		setup(<MarkdownMessage text={'```js\nconst x = 1;\n```'} />);
+		await screen.findByText('const');
 		expect(screen.getByText('js')).toBeVisible();
 		expect(screen.getByLabelText('Copy code')).toBeInTheDocument();
 	});
@@ -80,6 +83,55 @@ describe('MarkdownMessage', () => {
 		expect(screen.getByText('const x = 1;').closest('pre')).toHaveStyle({
 			whiteSpace: 'pre',
 			overflowX: 'auto'
+		});
+	});
+
+	test('colours the code of a known language', async () => {
+		const { container } = setup(<MarkdownMessage text={"```ts\nconst x = 'a';\n```"} />);
+		expect(await screen.findByText('const')).toHaveClass('hljs-keyword');
+		expect(screen.getByText("'a'")).toHaveClass('hljs-string');
+		expect(container.querySelector('pre')).toHaveTextContent("const x = 'a';");
+	});
+
+	test('nested tokens keep every class and the whole text', async () => {
+		const code = "s = f'a {b} c'";
+		const { container } = setup(<MarkdownMessage text={`\`\`\`python\n${code}\n\`\`\``} />);
+		expect(await screen.findByText('{b}')).toHaveClass('hljs-subst');
+		expect(container.querySelector('pre')).toHaveTextContent(code);
+	});
+
+	test.each(['', 'nosuchlanguage', 'constructor'])(
+		'code with language "%s" stays plain',
+		async (language) => {
+			const { container } = setup(
+				<MarkdownMessage text={`\`\`\`${language}\nconst x = 1;\n\`\`\``} />
+			);
+			await act(async () => {
+				await import('./highlighter');
+			});
+			expect(container.querySelector('pre span')).toBeNull();
+			expect(screen.getByText('const x = 1;')).toBeVisible();
+		}
+	);
+
+	test('HTML in the code is shown and not interpreted', async () => {
+		const code = '<img src="x" onerror="alert(1)">';
+		const { container } = setup(<MarkdownMessage text={`\`\`\`html\n${code}\n\`\`\``} />);
+		expect(await screen.findByText('img')).toHaveClass('hljs-name');
+		expect(container.querySelector('img')).toBeNull();
+		expect(container.querySelector('pre')).toHaveTextContent(code);
+	});
+
+	test('the code block follows the theme of the shell', () => {
+		const { container, unmount } = setup(<MarkdownMessage text={'```\nx\n```'} />);
+		expect(container.querySelector('pre')?.parentElement).toHaveStyle({
+			background: LIGHT_CODE_COLORS.background
+		});
+		unmount();
+		mockDarkReaderIsEnabled.mockReturnValue(true);
+		const { container: dark } = setup(<MarkdownMessage text={'```\nx\n```'} />);
+		expect(dark.querySelector('pre')?.parentElement).toHaveStyle({
+			background: DARK_CODE_COLORS.background
 		});
 	});
 
@@ -162,9 +214,9 @@ describe('MarkdownMessage', () => {
 		expect(screen.getByText(/--/)).toBeVisible();
 	});
 
-	test('does not escape markdown markers inside a fenced code block', () => {
+	test('does not escape markdown markers inside a fenced code block', async () => {
 		setup(<MarkdownMessage text={'```python\n# commento importante\nvalore = 1\n```'} />);
-		expect(screen.getByText(/# commento importante/)).toBeVisible();
+		expect(await screen.findByText('# commento importante')).toBeVisible();
 		expect(screen.queryByText(/\\# commento importante/)).toBeNull();
 	});
 
