@@ -25,7 +25,11 @@ import MoreActionsButton from './MoreActionsButton';
 import RaiseHandButton from './RaiseHandButton';
 import ScreenShareButton from './ScreenShareButton';
 import useContainerDimensions from '../../../hooks/useContainerDimensions';
-import { IDLE_CHROME_ATTRIBUTE, useIsChromeVisible } from '../../../hooks/useIdleChrome';
+import {
+	IDLE_CHROME_ATTRIBUTE,
+	OPEN_MENU_ATTRIBUTE,
+	useIsChromeVisible
+} from '../../../hooks/useIdleChrome';
 import { getUserId } from '../../../store/selectors/SessionSelectors';
 import useStore from '../../../store/Store';
 import { RouterContext } from '../../contexts/routerContext';
@@ -143,6 +147,7 @@ const MeetingActionsBar = ({ streamsWrapperRef }: MeetingActionsProps): ReactEle
 			padding={{ horizontal: compactMode ? '1rem' : '3.25rem' }}
 			orientation="horizontal"
 			ref={barContainerRef}
+			{...((isAudioListOpen || isVideoListOpen) && OPEN_MENU_ATTRIBUTE)}
 		>
 			<ActionsWrapper
 				data-testid="main_actions_wrapper"
