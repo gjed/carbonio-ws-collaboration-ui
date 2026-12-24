@@ -153,6 +153,16 @@ describe('CodeSnippetSelector', () => {
 		expect(vi.mocked(createCodeEditor).mock.lastCall?.[1].code).toBe('const a = 1;');
 	});
 
+	test('comes back when the last attached file is removed', async () => {
+		setup(<ConversationFooter roomId={room.id} />);
+		const store = useStore.getState();
+		const file = createMockFileToUpload();
+		act(() => store.addFilesToAttach(room.id, [file]));
+		expect(screen.queryByTestId(insertCodeIcon)).not.toBeInTheDocument();
+		act(() => store.removeFilesToAttach(room.id, file.fileId));
+		expect(screen.getByTestId(insertCodeIcon)).toBeInTheDocument();
+	});
+
 	test('says when the editor cannot be loaded', async () => {
 		vi.mocked(createCodeEditor).mockImplementation(() => {
 			throw new Error('Controlled error');
