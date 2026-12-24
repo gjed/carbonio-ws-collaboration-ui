@@ -172,6 +172,21 @@ describe('Meeting sidebar', () => {
 		expect(screen.getByTestId('sidebar_button')).toBeVisible();
 	});
 
+	test('the waiting list can be reached with the keyboard only when the sidebar is open', async () => {
+		const { user } = routerContextSetup(<MeetingSidebar />, { meetingId: scheduledMeetingMod.id });
+		const content = screen.getByTestId('meeting_sidebar_content');
+		const sidebarButton = screen.getByTestId('sidebar_button');
+		expect(content).toContainElement(screen.getByTestId('waitingUser'));
+		expect(content).not.toContainElement(sidebarButton);
+
+		// jsdom lets the focus enter an inert element, so check the attribute
+		expect(content).not.toHaveAttribute('inert');
+		await user.click(sidebarButton);
+		expect(content).toHaveAttribute('inert');
+		await user.click(sidebarButton);
+		expect(content).not.toHaveAttribute('inert');
+	});
+
 	test('toggle Sidebar', async () => {
 		const { user } = routerContextSetup(<MeetingSidebar />, { meetingId: oneToOneMeeting.id });
 		const button = screen.getByTestId('icon: ChevronLeftOutline');
