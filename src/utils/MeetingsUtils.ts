@@ -42,11 +42,13 @@ export const sendAudioFeedback = (type: MeetingSoundFeedback): Promise<void> | u
 	return audio.play();
 };
 
+// Same gap, in px, set on the containers of GridMode
+const GRID_GAP = 8;
+
 export const maximiseRowsAndColumns = (dimensions: Dimensions, tileWidth: number): Grid => {
-	// 1rem (16px) of gap between tiles
 	const tileHeight = tileWidth * (9 / 16);
-	const rows = Math.floor(dimensions.height / (tileHeight + 16));
-	const columns = Math.floor(dimensions.width / (tileWidth + 16));
+	const rows = Math.floor(dimensions.height / (tileHeight + GRID_GAP));
+	const columns = Math.floor(dimensions.width / (tileWidth + GRID_GAP));
 	return { rows, columns };
 };
 
@@ -78,11 +80,11 @@ export const calcGrid = (
 	let tileHeight: number;
 	if (tilesRatio > containerRatio) {
 		// Tiles are more wide than tall respect to the container
-		tileWidth = (dimensions.width - (16 * columns - 16)) / columns; // 16px of gap between tiles
+		tileWidth = (dimensions.width - GRID_GAP * (columns - 1)) / columns;
 		tileHeight = tileWidth * (9 / 16);
 	} else {
 		// Tiles are more tall than wide respect to the container
-		tileHeight = (dimensions.height - (16 * rows - 16)) / rows; // 16px of gap between tiles
+		tileHeight = (dimensions.height - GRID_GAP * (rows - 1)) / rows;
 		tileWidth = tileHeight * (16 / 9);
 	}
 	return {

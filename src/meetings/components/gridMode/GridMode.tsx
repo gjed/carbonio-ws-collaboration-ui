@@ -28,12 +28,11 @@ const GridContainer = styled(Container)`
 	position: relative;
 	display: flex;
 	justify-content: center;
-	gap: 1rem;
-	padding: 3.25rem;
+	gap: 8px;
 `;
 
 const RowContainer = styled(Container)`
-	gap: 1rem;
+	gap: 8px;
 `;
 
 const ButtonUpContainer = styled(Container)`
