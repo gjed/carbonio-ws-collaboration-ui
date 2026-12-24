@@ -161,9 +161,10 @@ type CodeBlockProps = {
 	language: string;
 	info?: string;
 	code: string;
+	hideOpen?: boolean;
 };
 
-const CodeBlock: FC<CodeBlockProps> = ({ language, info, code }) => {
+const CodeBlock: FC<CodeBlockProps> = ({ language, info, code, hideOpen }) => {
 	const [t] = useTranslation();
 	const copyCodeLabel = t('action.copyCode', 'Copy code');
 	const codeCopiedLabel = t('feedback.codeCopied', 'Copied!');
@@ -211,7 +212,7 @@ const CodeBlock: FC<CodeBlockProps> = ({ language, info, code }) => {
 			</StyledPre>
 			<CodeActions>
 				{/* Monaco does not support mobile browsers */}
-				{!BrowserUtils.isMobile() && (
+				{!hideOpen && !BrowserUtils.isMobile() && (
 					<Tooltip label={openCodeLabel}>
 						<CodeButton
 							$colors={colors}
@@ -278,38 +279,52 @@ function renderInline(tokens: InlineToken[]): React.ReactNode {
 	});
 }
 
-const MarkdownMessage: FC<{ text: string }> = ({ text }) => {
+type MarkdownMessageProps = {
+	text: string;
+	hideOpenCode?: boolean;
+};
+
+const MarkdownMessage: FC<MarkdownMessageProps> = ({ text, hideOpenCode }) => {
 	const blocks = useMemo(() => parseBlocks(text), [text]);
 
-	const renderBlock = useCallback((block: Block, index: number): React.ReactNode => {
-		const key = `${block.type}-${index}`;
-		switch (block.type) {
-			case 'paragraph':
-				return <p key={key}>{renderInline(parseInline(block.content))}</p>;
-			case 'blank':
-				return <br key={key} />;
-			case 'quote':
-				return <blockquote key={key}>{renderInline(parseInline(block.content))}</blockquote>;
-			case 'list': {
-				const items = [...block.items.entries()].map(([itemIndex, item]) => (
-					<li key={`item-${itemIndex}`}>{renderInline(parseInline(item))}</li>
-				));
-				return block.ordered ? (
-					<ol key={key} start={block.start}>
-						{items}
-					</ol>
-				) : (
-					<ul key={key}>{items}</ul>
-				);
+	const renderBlock = useCallback(
+		(block: Block, index: number): React.ReactNode => {
+			const key = `${block.type}-${index}`;
+			switch (block.type) {
+				case 'paragraph':
+					return <p key={key}>{renderInline(parseInline(block.content))}</p>;
+				case 'blank':
+					return <br key={key} />;
+				case 'quote':
+					return <blockquote key={key}>{renderInline(parseInline(block.content))}</blockquote>;
+				case 'list': {
+					const items = [...block.items.entries()].map(([itemIndex, item]) => (
+						<li key={`item-${itemIndex}`}>{renderInline(parseInline(item))}</li>
+					));
+					return block.ordered ? (
+						<ol key={key} start={block.start}>
+							{items}
+						</ol>
+					) : (
+						<ul key={key}>{items}</ul>
+					);
+				}
+				case 'codeBlock':
+					return (
+						<CodeBlock
+							key={key}
+							language={block.language}
+							info={block.info}
+							code={block.code}
+							hideOpen={hideOpenCode}
+						/>
+					);
+				default:
+					return null;
 			}
-			case 'codeBlock':
-				return (
-					<CodeBlock key={key} language={block.language} info={block.info} code={block.code} />
-				);
-			default:
-				return null;
-		}
-	}, []);
+		},
+		[hideOpenCode]
+	);
 
 	return (
 		<MarkdownContainer>{blocks.map((block, index) => renderBlock(block, index))}</MarkdownContainer>

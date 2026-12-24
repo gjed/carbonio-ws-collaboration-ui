@@ -23,9 +23,10 @@ const CustomText = styled(Text)<{ $isEmojiString: boolean }>`
 
 type TextContentBubbleProps = {
 	textContent: string;
+	hideOpenCode?: boolean;
 };
 
-const TextContentBubble: FC<TextContentBubbleProps> = ({ textContent }) => {
+const TextContentBubble: FC<TextContentBubbleProps> = ({ textContent, hideOpenCode }) => {
 	const isEmojiString = useMemo(() => {
 		const regexEmoji = /\p{Extended_Pictographic}/u;
 		const text = textContent.replaceAll(/\s+/g, '');
@@ -43,7 +44,7 @@ const TextContentBubble: FC<TextContentBubbleProps> = ({ textContent }) => {
 		);
 	}
 
-	return <MarkdownMessage text={textContent} />;
+	return <MarkdownMessage text={textContent} hideOpenCode={hideOpenCode} />;
 };
 
 export default TextContentBubble;

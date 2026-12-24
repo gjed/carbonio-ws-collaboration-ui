@@ -114,4 +114,16 @@ describe('BubblesWrapper', () => {
 		expect(updatedStore.activeMeeting?.sidebarStatus[MeetingAccordionType.GENERAL]).toBeTruthy();
 		expect(updatedStore.activeMeeting?.chatVisibility).toBe(MeetingChatVisibility.OPEN);
 	});
+
+	test('a bubble with code is not wider than its wrapper and has no button to open the code', async () => {
+		const { store } = storeBasicActiveMeetingSetup();
+		const codeMessage = { ...message, text: '```\na\n```' };
+		act(() => {
+			store.newMessage(codeMessage);
+			sendCustomEvent({ name: EventName.NEW_MESSAGE, data: codeMessage });
+		});
+		expect(await screen.findByTestId(`Bubble-${message.id}`)).toHaveStyle({ 'max-width': '100%' });
+		expect(screen.getByLabelText('Copy code')).toBeInTheDocument();
+		expect(screen.queryByLabelText('Open')).not.toBeInTheDocument();
+	});
 });
