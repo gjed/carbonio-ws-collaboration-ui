@@ -19,8 +19,11 @@ import { RouterContext } from '../../contexts/routerContext';
 import Tile from '../tile/Tile';
 import WhoIsSpeaking from '../whoIsSpeaking/WhoIsSpeaking';
 
+// The action bar lies over the bottom of the strip, which has to end above it
+const ACTION_BAR_SPACE = '6rem';
+
 const TilesBarContainer = styled(Container)`
-	padding: 3.25rem 1rem;
+	padding: 3.25rem 1rem calc(${ACTION_BAR_SPACE} + 2.25rem);
 	position: relative;
 `;
 
@@ -36,7 +39,7 @@ const ButtonUpContainer = styled(Container)`
 
 const ButtonDownContainer = styled(Container)`
 	position: absolute;
-	bottom: 1rem;
+	bottom: ${ACTION_BAR_SPACE};
 	width: calc(100% - 1rem);
 	z-index: 100;
 `;
