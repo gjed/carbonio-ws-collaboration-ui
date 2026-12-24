@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import React, { ReactElement, useRef, useMemo, useCallback, useEffect, useContext } from 'react';
+import React, { ReactElement, useCallback, useEffect, useContext } from 'react';
 
 import styled from '@emotion/styled';
 import { Button, Container, Tooltip } from '@zextras/carbonio-design-system';
@@ -12,12 +12,10 @@ import { concat } from 'lodash';
 import { useTranslation } from 'react-i18next';
 
 import TilesBar from './TilesBar';
-import useContainerDimensions from '../../../hooks/useContainerDimensions';
 import useTilesOrder from '../../../hooks/useTilesOrder';
 import { getMeetingCarouselVisibility } from '../../../store/selectors/ActiveMeetingSelectors';
 import useStore from '../../../store/Store';
 import { STREAM_TYPE, Subscription } from '../../../types/store/ActiveMeetingTypes';
-import { calcScaleDivisor } from '../../../utils/styleUtils';
 import { RouterContext } from '../../contexts/routerContext';
 import { MeetingViewProps } from '../../views/MeetingSkeleton';
 import Tile from '../tile/Tile';
@@ -30,7 +28,6 @@ const CustomContainer = styled(Container)`
 
 const CinemaContainer = styled(Container)`
 	min-width: 18.75rem;
-	padding: 3.25rem;
 `;
 
 const CarouselContainer = styled(Container)`
@@ -69,20 +66,7 @@ const CinemaMode = ({ children }: MeetingViewProps): ReactElement => {
 		'Expand participants list'
 	);
 
-	const cinemaModeRef = useRef<null | HTMLDivElement>(null);
-
 	const { centralTile, carouselTiles } = useTilesOrder(meetingId!);
-	const cinemaModeDimensions = useContainerDimensions(cinemaModeRef);
-
-	const centralTileWidth = useMemo(() => {
-		const tileHeight = (cinemaModeDimensions.width / 16) * 9;
-		let tileWidth;
-		tileWidth = cinemaModeDimensions.width;
-		if (tileHeight >= cinemaModeDimensions.height) {
-			tileWidth = (cinemaModeDimensions.height / 9) * 16;
-		}
-		return `${tileWidth / calcScaleDivisor()}rem`;
-	}, [cinemaModeDimensions]);
 
 	const toggleCarousel = useCallback(() => {
 		setIsCarouselVisible(!carouselIsVisible);
@@ -97,14 +81,15 @@ const CinemaMode = ({ children }: MeetingViewProps): ReactElement => {
 
 	return (
 		<Container orientation="horizontal">
-			<CustomContainer ref={cinemaModeRef} padding={{ vertical: '3.25rem' }}>
+			<CustomContainer>
 				{!carouselIsVisible && <WhoIsSpeaking visibleTiles={[centralTile]} />}
 				<WhoIsSpeaking visibleTiles={concat(carouselTiles, centralTile)} />
-				<CinemaContainer data-testid="cinemaModeView" width={centralTileWidth} height="fit">
+				<CinemaContainer data-testid="cinemaModeView">
 					<Tile
 						userId={centralTile?.userId}
 						meetingId={meetingId}
 						isScreenShare={centralTile?.type === STREAM_TYPE.SCREEN}
+						fill
 					/>
 				</CinemaContainer>
 				{children}
