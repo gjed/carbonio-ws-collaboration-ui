@@ -128,8 +128,12 @@ describe('Grid mode meeting view', () => {
 		const endMeetingButton = await screen.findByTestId('icon: LogOutOutline');
 		await user.click(endMeetingButton);
 
-		const sidebarButton = await screen.findByTestId('sidebar_button');
-		await user.hover(sidebarButton);
+		expect(await screen.findByText('Leave Meeting?')).toBeInTheDocument();
+
+		await user.hover(screen.getByTestId('meeting_view_container'));
+		act(() => {
+			vi.advanceTimersByTime(2500);
+		});
 
 		await waitFor(() => {
 			const text = screen.queryByText('Leave Meeting?');
@@ -188,13 +192,24 @@ describe('Grid mode meeting view', () => {
 });
 
 describe('Meeting action bar interaction with skeleton', () => {
-	test('hover on different elements of the skeleton makes action bar appear and disappear', async () => {
+	test('the controls disappear together when the user is idle and come back with the mouse', async () => {
 		const { user } = setup(<MeetingSkeleton />);
 		const meetingActionBar = await screen.findByTestId('meeting-action-bar');
-		await waitFor(() => user.hover(screen.getByTestId('meeting_sidebar')));
-		expect(meetingActionBar).toHaveStyle('transform: translateY(5rem)');
-		await waitFor(() => user.hover(screen.getByTestId('meeting_view_container')));
+		const sidebarButton = screen.getByTestId('sidebar_button');
 		expect(meetingActionBar).toHaveStyle('transform: translateY(-1rem)');
+		expect(sidebarButton).toBeVisible();
+
+		act(() => {
+			vi.advanceTimersByTime(2500);
+		});
+		expect(meetingActionBar).toHaveStyle('transform: translateY(5rem)');
+		expect(meetingActionBar).not.toBeVisible();
+		expect(sidebarButton).not.toBeVisible();
+
+		await user.hover(screen.getByTestId('meeting_view_container'));
+		expect(meetingActionBar).toHaveStyle('transform: translateY(-1rem)');
+		expect(meetingActionBar).toBeVisible();
+		expect(sidebarButton).toBeVisible();
 	});
 });
 

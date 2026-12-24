@@ -12,10 +12,12 @@ import { concat } from 'lodash';
 import { useTranslation } from 'react-i18next';
 
 import TilesBar from './TilesBar';
+import { IDLE_CHROME_ATTRIBUTE, useIsChromeVisible } from '../../../hooks/useIdleChrome';
 import useTilesOrder from '../../../hooks/useTilesOrder';
 import { getMeetingCarouselVisibility } from '../../../store/selectors/ActiveMeetingSelectors';
 import useStore from '../../../store/Store';
 import { STREAM_TYPE, Subscription } from '../../../types/store/ActiveMeetingTypes';
+import { fadeWhenIdle } from '../../../utils/styleUtils';
 import { RouterContext } from '../../contexts/routerContext';
 import { MeetingViewProps } from '../../views/MeetingSkeleton';
 import Tile from '../tile/Tile';
@@ -34,14 +36,12 @@ const CinemaContainer = styled(Container)`
 	min-width: 18.75rem;
 `;
 
-const CarouselContainer = styled(Container)`
+const CarouselContainer = styled(Container)<{ $isVisible: boolean }>`
 	position: absolute;
 	top: 0;
 	right: 0;
 	z-index: 10;
-	transition:
-		width 0.3s ease,
-		min-width 0.3s ease;
+	${fadeWhenIdle}
 `;
 
 const ChangeSidebarStatusButton = styled.div`
@@ -59,6 +59,7 @@ const SidebarButton = styled(Button)`
 const CinemaMode = ({ children }: MeetingViewProps): ReactElement => {
 	const { meetingId } = useContext(RouterContext);
 
+	const isChromeVisible = useIsChromeVisible();
 	const carouselIsVisible = useStore(getMeetingCarouselVisibility);
 	const setIsCarouselVisible = useStore((store) => store.setIsCarouseVisible);
 	const setUpdateSubscription = useStore((store) => store.setUpdateSubscription);
@@ -89,7 +90,7 @@ const CinemaMode = ({ children }: MeetingViewProps): ReactElement => {
 	return (
 		<MainContainer orientation="horizontal">
 			<CustomContainer>
-				{!carouselIsVisible && <WhoIsSpeaking visibleTiles={[centralTile]} />}
+				{!(carouselIsVisible && isChromeVisible) && <WhoIsSpeaking visibleTiles={[centralTile]} />}
 				<WhoIsSpeaking visibleTiles={concat(carouselTiles, centralTile)} />
 				<CinemaContainer data-testid="cinemaModeView">
 					<Tile
@@ -105,6 +106,9 @@ const CinemaMode = ({ children }: MeetingViewProps): ReactElement => {
 				width={carouselIsVisible ? '35%' : '0'}
 				minWidth={carouselIsVisible ? '10.375rem' : '0'}
 				maxWidth="18.75rem"
+				data-testid="participantStrip"
+				$isVisible={isChromeVisible}
+				{...IDLE_CHROME_ATTRIBUTE}
 			>
 				<ChangeSidebarStatusButton>
 					<Tooltip
