@@ -99,6 +99,25 @@ describe('BubblesWrapper', () => {
 		);
 	});
 
+	test('only the three most recent messages are displayed, the last one at the bottom', async () => {
+		const { store } = storeBasicActiveMeetingSetup();
+
+		['1', '2', '3', '4'].forEach((id) => {
+			const newMessage = { ...message, id: `message-${id}`, stanzaId: `stanza-${id}` };
+			act(() => {
+				store.newMessage(newMessage);
+				sendCustomEvent({ name: EventName.NEW_MESSAGE, data: newMessage });
+			});
+		});
+
+		const bubbles = await screen.findAllByTestId(/^Bubble-message-/);
+		expect(bubbles.map((bubble) => bubble.dataset.testid)).toEqual([
+			'Bubble-message-2',
+			'Bubble-message-3',
+			'Bubble-message-4'
+		]);
+	});
+
 	test('clicking a bubble that appears in a meeting opens sidebar and chat accordion', async () => {
 		const { store, user } = storeBasicActiveMeetingSetup();
 
