@@ -76,7 +76,7 @@ const TilesBar = ({ carouselTiles, centralTile }: TilesBarProps): ReactElement =
 		prevButton,
 		nextButton,
 		showPaginationButtons
-	} = usePagination(totalTiles, tilesForPage, 3);
+	} = usePagination(totalTiles, tilesForPage, Math.min(3, tilesForPage));
 
 	const tilesDataToRender = useMemo(
 		() => carouselTiles.slice(index, index + tilesForPage),

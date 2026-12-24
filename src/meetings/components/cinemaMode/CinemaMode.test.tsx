@@ -66,6 +66,31 @@ describe('CinemaMode', () => {
 		expect(cinemaModeView).toBeInTheDocument();
 	});
 
+	test('Scrolling a strip which shows two people does not skip anyone', async () => {
+		// Room for two tiles
+		vi.spyOn(useContainerDimensionsModule, 'default').mockReturnValue({ width: 300, height: 400 });
+		const userIds = ['user1', 'user2', 'user3', 'user4', 'user5', 'user6'];
+		const store: RootStore = useStore.getState();
+		store.setUserInfo(userIds.map((id) => createMockUser({ id, name: `Name of ${id}` })));
+		store.addRooms([groupRoom]);
+		store.addMeetings([
+			{ ...groupMeeting, participants: userIds.map((userId) => createMockParticipants({ userId })) }
+		]);
+		store.meetingConnection(groupMeeting.id);
+		const { user } = routerContextSetup(<CinemaMode />, { meetingId: groupMeeting.id });
+
+		const strip = within(await screen.findByTestId('participantStrip'));
+		const getNames = (): (string | null)[] =>
+			strip.getAllByText(/^Name of/).map((name) => name.textContent);
+
+		const firstPage = getNames();
+		expect(firstPage).toHaveLength(2);
+		await user.click(strip.getByTestId('icon: ChevronDownOutline'));
+		const secondPage = getNames();
+		await user.click(strip.getByTestId('icon: ChevronDownOutline'));
+		expect(new Set([...firstPage, ...secondPage, ...getNames()]).size).toBe(5);
+	});
+
 	test('The wheel zooms the main tile and not the ones of the strip', async () => {
 		vi.spyOn(useContainerDimensionsModule, 'default').mockReturnValue({ width: 300, height: 800 });
 		const store: RootStore = useStore.getState();
