@@ -16,11 +16,11 @@ import { MessageType } from '../../../types/store/ChatsRegistryTypes';
 
 const MAX_BUBBLES = 3;
 
-// Anchored above the action bar and the zoom controls, with the most recent message at the bottom
+// Anchored above the action bar and the zoom controls and beside the sidebar toggle, with the most recent message at the bottom
 const WrapperContainer = styled(Container)<{ $messageIdsList: string[] }>`
 	position: absolute;
 	bottom: 9.5rem;
-	left: 1rem;
+	left: 3.25rem;
 	z-index: ${Z_INDEX_RANK.BUBBLE_WRAPPER};
 	width: ${({ $messageIdsList }): string => ($messageIdsList.length !== 0 ? '23.125rem' : '0')};
 `;
