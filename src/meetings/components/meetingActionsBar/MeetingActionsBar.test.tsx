@@ -6,7 +6,7 @@
 
 import React from 'react';
 
-import { act, screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 
 import MeetingActionsBar from './MeetingActionsBar';
 import * as useContainerDimensionsModule from '../../../hooks/useContainerDimensions';
@@ -47,8 +47,6 @@ const meeting: MeetingBe = createMockMeeting({
 	participants: [user1Participant, user2Participant, user3Participant]
 });
 
-const streamRef = React.createRef<HTMLDivElement>();
-
 beforeEach(() => {
 	const store: RootStore = useStore.getState();
 	store.setLoginInfo({ id: user1.id, name: user1.name });
@@ -62,7 +60,7 @@ beforeEach(() => {
 
 describe('Meeting action bar', () => {
 	test('everything is rendered correctly', async () => {
-		routerContextSetup(<MeetingActionsBar streamsWrapperRef={streamRef} />, {
+		routerContextSetup(<MeetingActionsBar />, {
 			meetingId: meeting.id
 		});
 		const buttons = await screen.findAllByRole('button');
@@ -70,7 +68,7 @@ describe('Meeting action bar', () => {
 	});
 
 	test('only the buttons of the bar catch the pointer, not its empty parts', async () => {
-		routerContextSetup(<MeetingActionsBar streamsWrapperRef={streamRef} />, {
+		routerContextSetup(<MeetingActionsBar />, {
 			meetingId: meeting.id
 		});
 		expect(await screen.findByTestId('meeting-action-bar')).toHaveStyle('pointer-events: none');
@@ -78,8 +76,32 @@ describe('Meeting action bar', () => {
 		expect(screen.getByTestId('second_actions_wrapper')).toHaveStyle('pointer-events: auto');
 	});
 
+	test('a device menu closes with a click outside the meeting view, not with one on the menu', async () => {
+		const deviceLabel = 'Desk microphone';
+		vi.spyOn(navigator.mediaDevices, 'enumerateDevices').mockResolvedValue([
+			{ kind: 'audioinput', deviceId: 'mic', label: deviceLabel } as MediaDeviceInfo
+		]);
+		useStore.getState().setWebsocketStatus(true);
+		const { user } = routerContextSetup(
+			<>
+				<div>Sidebar</div>
+				<MeetingActionsBar />
+			</>,
+			{ meetingId: meeting.id }
+		);
+		await waitFor(() => expect(screen.getByTestId('microphone-button')).toBeEnabled());
+		const [, microphoneArrow] = screen.getAllByTestId('icon: ChevronUp');
+		await user.click(microphoneArrow);
+
+		await user.click(await screen.findByText(deviceLabel));
+		expect(screen.getByText(deviceLabel)).toBeInTheDocument();
+
+		await user.click(screen.getByText('Sidebar'));
+		await waitFor(() => expect(screen.queryByText(deviceLabel)).not.toBeInTheDocument());
+	});
+
 	test('Meeting duration is displayed', async () => {
-		routerContextSetup(<MeetingActionsBar streamsWrapperRef={streamRef} />, {
+		routerContextSetup(<MeetingActionsBar />, {
 			meetingId: meeting.id
 		});
 		const meetingDuration = await screen.findByTestId('meeting_duration_component');
@@ -87,7 +109,7 @@ describe('Meeting action bar', () => {
 	});
 
 	test('MetingActionBar is not compact by default', async () => {
-		routerContextSetup(<MeetingActionsBar streamsWrapperRef={streamRef} />, {
+		routerContextSetup(<MeetingActionsBar />, {
 			meetingId: meeting.id
 		});
 		const meetingActionBar = await screen.findByTestId('meeting-action-bar');
@@ -95,7 +117,7 @@ describe('Meeting action bar', () => {
 	});
 
 	test('Leave meeting button is shown in a separate wrapper by default', async () => {
-		routerContextSetup(<MeetingActionsBar streamsWrapperRef={streamRef} />, {
+		routerContextSetup(<MeetingActionsBar />, {
 			meetingId: meeting.id
 		});
 		const secondActionsWrapper = await screen.findByTestId('second_actions_wrapper');
@@ -106,13 +128,13 @@ describe('Meeting action bar', () => {
 		const mockUseContainerDimensions = vi
 			.spyOn(useContainerDimensionsModule, 'default')
 			.mockReturnValue({ width: 100, height: 0 });
-		const { rerender } = setup(<MeetingActionsBar streamsWrapperRef={streamRef} />);
+		const { rerender } = setup(<MeetingActionsBar />);
 		const secondActionsWrapper = await screen.findByTestId('second_actions_wrapper');
 		expect(secondActionsWrapper).toBeInTheDocument();
 
 		mockUseContainerDimensions.mockReturnValueOnce({ width: 99, height: 0 });
 		await act(async () => {
-			rerender(<MeetingActionsBar streamsWrapperRef={streamRef} />);
+			rerender(<MeetingActionsBar />);
 		});
 		const secondActionsWrapper2 = screen.getByTestId('second_actions_wrapper');
 		expect(secondActionsWrapper2).toBeVisible();
@@ -122,7 +144,7 @@ describe('Meeting action bar', () => {
 		const mockUseContainerDimensions = vi
 			.spyOn(useContainerDimensionsModule, 'default')
 			.mockReturnValue({ width: 5, height: 0 });
-		const { rerender } = setup(<MeetingActionsBar streamsWrapperRef={streamRef} />);
+		const { rerender } = setup(<MeetingActionsBar />);
 		const mainActionsWrapper = screen.getByTestId('main_actions_wrapper');
 		const secondActionsWrapper = await screen.findByTestId('second_actions_wrapper');
 		expect(secondActionsWrapper).toBeInTheDocument();
@@ -134,7 +156,7 @@ describe('Meeting action bar', () => {
 		);
 		mockUseContainerDimensions.mockReturnValueOnce({ width: 49, height: 0 });
 		await act(async () => {
-			rerender(<MeetingActionsBar streamsWrapperRef={streamRef} />);
+			rerender(<MeetingActionsBar />);
 		});
 
 		const secondActionsWrapper2 = screen.getByTestId('second_actions_wrapper');

@@ -4,15 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import React, {
-	ReactElement,
-	RefObject,
-	useCallback,
-	useContext,
-	useEffect,
-	useRef,
-	useState
-} from 'react';
+import React, { ReactElement, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import styled from '@emotion/styled';
 import { Container } from '@zextras/carbonio-design-system';
@@ -63,11 +55,7 @@ const SecondActionsWrapper = styled(ActionsWrapper)<{ $compactMode: boolean }>`
 	visibility: ${({ $compactMode }): string => ($compactMode ? 'hidden' : 'inherit')};
 `;
 
-type MeetingActionsProps = {
-	streamsWrapperRef: RefObject<HTMLDivElement>;
-};
-
-const MeetingActionsBar = ({ streamsWrapperRef }: MeetingActionsProps): ReactElement => {
+const MeetingActionsBar = (): ReactElement => {
 	const { meetingId } = useContext(RouterContext);
 	const myUserId = useStore(getUserId);
 
@@ -103,29 +91,23 @@ const MeetingActionsBar = ({ streamsWrapperRef }: MeetingActionsProps): ReactEle
 	}, [isVisible]);
 
 	useEffect(() => {
-		let elRef: React.RefObject<HTMLDivElement> | null = streamsWrapperRef;
-		if (elRef.current) {
-			if (isAudioListOpen) {
-				elRef.current.addEventListener('mousedown', handleClickOutsideAudioDropdown);
-			}
-			if (isVideoListOpen) {
-				elRef.current.addEventListener('mousedown', handleClickOutsideVideoDropdown);
-			}
+		// On the document, because the sidebar is outside the view which contains the bar
+		if (isAudioListOpen) {
+			document.addEventListener('mousedown', handleClickOutsideAudioDropdown);
+		}
+		if (isVideoListOpen) {
+			document.addEventListener('mousedown', handleClickOutsideVideoDropdown);
 		}
 
 		return (): void => {
-			if (elRef?.current) {
-				elRef.current.removeEventListener('mousedown', handleClickOutsideAudioDropdown);
-				elRef.current.removeEventListener('mousedown', handleClickOutsideVideoDropdown);
-				elRef = null;
-			}
+			document.removeEventListener('mousedown', handleClickOutsideAudioDropdown);
+			document.removeEventListener('mousedown', handleClickOutsideVideoDropdown);
 		};
 	}, [
 		handleClickOutsideAudioDropdown,
 		handleClickOutsideVideoDropdown,
 		isAudioListOpen,
-		isVideoListOpen,
-		streamsWrapperRef
+		isVideoListOpen
 	]);
 
 	const { width: barContainerWidth } = useContainerDimensions(barContainerRef);

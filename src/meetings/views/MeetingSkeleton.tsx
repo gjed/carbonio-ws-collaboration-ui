@@ -98,7 +98,7 @@ const MeetingSkeleton = (): ReactElement => {
 							<RecordingInfo meetingId={meetingId!} />
 							<Logo />
 							<ViewToDisplay>
-								<MeetingActionsBar streamsWrapperRef={streamsWrapperRef} />
+								<MeetingActionsBar />
 							</ViewToDisplay>
 						</ViewContainer>
 						{isVirtualBackgroundVisible && <VirtualBackground meetingId={meetingId} />}
