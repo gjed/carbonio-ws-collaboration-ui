@@ -37,7 +37,6 @@ const SkeletonContainer = styled(Container)`
 const ViewContainer = styled(Container)`
 	position: relative;
 	overflow-y: hidden;
-	padding: 1rem;
 	flex-grow: 1;
 `;
 
