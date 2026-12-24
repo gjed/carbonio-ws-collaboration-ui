@@ -12,13 +12,14 @@ import { map, size } from 'lodash';
 import { useTranslation } from 'react-i18next';
 
 import useContainerDimensions from '../../../hooks/useContainerDimensions';
+import { IDLE_CHROME_ATTRIBUTE, useIsChromeVisible } from '../../../hooks/useIdleChrome';
 import usePagination from '../../../hooks/usePagination';
 import useTiles from '../../../hooks/useTiles';
 import { getNumberOfTiles } from '../../../store/selectors/MeetingSelectors';
 import useStore from '../../../store/Store';
 import { STREAM_TYPE } from '../../../types/store/ActiveMeetingTypes';
 import { calcGrid, maximiseRowsAndColumns, maximiseTileSize } from '../../../utils/MeetingsUtils';
-import { calcScaleDivisor } from '../../../utils/styleUtils';
+import { calcScaleDivisor, fadeWhenIdle } from '../../../utils/styleUtils';
 import { RouterContext } from '../../contexts/routerContext';
 import { MeetingViewProps } from '../../views/MeetingSkeleton';
 import Tile from '../tile/Tile';
@@ -35,19 +36,22 @@ const RowContainer = styled(Container)`
 	gap: 8px;
 `;
 
-const ButtonUpContainer = styled(Container)`
+const ButtonUpContainer = styled(Container)<{ $isVisible: boolean }>`
+	${fadeWhenIdle}
 	position: absolute;
 	top: 0;
 	right: 0;
 	height: calc(50% - 0.5rem);
+	z-index: 39;
 `;
 
-const ButtonDownContainer = styled(Container)`
+const ButtonDownContainer = styled(Container)<{ $isVisible: boolean }>`
+	${fadeWhenIdle}
 	position: absolute;
 	bottom: 0;
 	right: 0;
 	height: calc(50% - 0.5rem);
-	z-index: 100;
+	z-index: 39;
 `;
 
 const ChevronButton = styled(Button)`
@@ -65,6 +69,7 @@ const GridMode = ({ children }: MeetingViewProps): ReactElement => {
 	const topLabel = t('tooltip.topOfList', 'Top of list');
 	const bottomLabel = t('tooltip.bottomOfList', 'Bottom of list');
 
+	const isChromeVisible = useIsChromeVisible();
 	const gridContainerRef = useRef<HTMLDivElement>(null);
 	const dimensions = useContainerDimensions(gridContainerRef);
 	const tilesData = useTiles(meetingId!);
@@ -149,7 +154,13 @@ const GridMode = ({ children }: MeetingViewProps): ReactElement => {
 		<GridContainer data-testid="gridModeView" mainAlignment="space-between" ref={gridContainerRef}>
 			<WhoIsSpeaking visibleTiles={tilesToRender} />
 			{showPaginationButtons && (
-				<ButtonUpContainer width="fit" height="fit" mainAlignment="flex-end">
+				<ButtonUpContainer
+					width="fit"
+					height="fit"
+					mainAlignment="flex-end"
+					$isVisible={isChromeVisible}
+					{...IDLE_CHROME_ATTRIBUTE}
+				>
 					<Tooltip label={prevButton.disabled ? topLabel : scrollUpLabel} placement="left">
 						<ChevronButton
 							labelColor="gray6"
@@ -164,7 +175,13 @@ const GridMode = ({ children }: MeetingViewProps): ReactElement => {
 			)}
 			{rowsToRender}
 			{showPaginationButtons && (
-				<ButtonDownContainer width="fit" height="fitt" mainAlignment="flex-start">
+				<ButtonDownContainer
+					width="fit"
+					height="fitt"
+					mainAlignment="flex-start"
+					$isVisible={isChromeVisible}
+					{...IDLE_CHROME_ATTRIBUTE}
+				>
 					<Tooltip label={nextButton.disabled ? bottomLabel : scrollDownLabel} placement="left">
 						<ChevronButton
 							labelColor="gray6"

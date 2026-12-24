@@ -16,6 +16,7 @@ import MeetingParticipantsAccordion from './ParticipantsAccordion/MeetingPartici
 import RaiseHandAccordion from './raiseHandAccordion/RaiseHandAccordion';
 import RecordingAccordion from './recordingAccordion/RecordingAccordion';
 import WaitingListAccordion from './waitingListAccordion/WaitingListAccordion';
+import { IDLE_CHROME_ATTRIBUTE, useIsChromeVisible } from '../../../hooks/useIdleChrome';
 import {
 	getMeetingChatVisibility,
 	getMeetingSidebarStatus
@@ -32,6 +33,7 @@ import {
 	MeetingChatVisibility
 } from '../../../types/store/ActiveMeetingTypes';
 import { RoomType } from '../../../types/store/RoomTypes';
+import { fadeWhenIdle } from '../../../utils/styleUtils';
 import BubblesWrapper from '../bubblesWrapper/BubblesWrapper';
 import VisualEffectsAccordion from './visualEffectsAccordion/VisualEffectsAccordion';
 import { getIsUserGuest } from '../../../store/selectors/UsersSelectors';
@@ -44,11 +46,12 @@ const SidebarContainer = styled(Container)`
 		min-width 0.3s ease;
 `;
 
-const ChangeSidebarStatusButton = styled.div`
+const ChangeSidebarStatusButton = styled.div<{ $isVisible: boolean }>`
 	position: absolute;
 	right: -2.25rem;
 	top: calc(50% - (15.09375rem / 2));
 	z-index: 39;
+	${fadeWhenIdle}
 `;
 
 const SidebarButton = styled(Button)`
@@ -71,6 +74,7 @@ const MeetingSidebar = (): ReactElement => {
 	const collapseSidebarLabel = t('tooltip.collapseSidebar', 'Collapse sidebar');
 	const expandSidebarLabel = t('tooltip.expandSidebar', 'Expand sidebar');
 
+	const isChromeVisible = useIsChromeVisible();
 	const myUserId = useStore(getUserId);
 
 	const roomId = useStore((store) => getRoomIdByMeetingId(store, meetingId!));
@@ -138,7 +142,7 @@ const MeetingSidebar = (): ReactElement => {
 				</Container>
 				<MeetingConversationAccordion roomId={roomId ?? ''} />
 			</Container>
-			<ChangeSidebarStatusButton>
+			<ChangeSidebarStatusButton $isVisible={isChromeVisible} {...IDLE_CHROME_ATTRIBUTE}>
 				<Tooltip
 					label={sidebarIsVisible ? collapseSidebarLabel : expandSidebarLabel}
 					placement="right"
