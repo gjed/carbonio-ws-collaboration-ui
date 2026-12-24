@@ -500,7 +500,7 @@ const MessageComposer: React.FC<ConversationMessageComposerProps> = ({
 		>
 			<EmojiSelector messageInputRef={messageInputRef} setMessage={setTextMessage} />
 			{!isUploading &&
-				!filesToUploadArray &&
+				!filesToUploadArray?.length &&
 				referenceMessage?.actionType !== messageActionType.EDIT && (
 					<CodeSnippetSelector key={roomId} roomId={roomId} sendText={sendText} />
 				)}
