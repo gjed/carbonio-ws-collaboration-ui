@@ -95,7 +95,7 @@ export const useActiveMeetingSlice: StateCreator<
 					subscription: {},
 					// Default graphic values
 					sidebarStatus: {
-						[MeetingAccordionType.GENERAL]: true,
+						[MeetingAccordionType.GENERAL]: false,
 						[MeetingAccordionType.PARTICIPANTS]: false,
 						[MeetingAccordionType.WAITING_LIST]: true,
 						[MeetingAccordionType.RECORDING]: false,

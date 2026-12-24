@@ -81,7 +81,7 @@ describe('Active Meeting Slice', () => {
 	describe('Sidebar accordions status', () => {
 		test('Default sidebar accordions status', () => {
 			expect(useStore.getState().activeMeeting?.sidebarStatus).toStrictEqual({
-				[MeetingAccordionType.GENERAL]: true,
+				[MeetingAccordionType.GENERAL]: false,
 				[MeetingAccordionType.PARTICIPANTS]: false,
 				[MeetingAccordionType.WAITING_LIST]: true,
 				[MeetingAccordionType.VISUAL_EFFECTS]: false,
