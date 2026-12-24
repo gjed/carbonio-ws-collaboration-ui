@@ -12,6 +12,7 @@ import {
 	parseInline,
 	toPlainText
 } from './markdownLite';
+import { MESSAGE_CHAR_LIMIT } from '../../../../constants/messageConstants';
 
 const textOf = (tokens: InlineToken[]): string =>
 	tokens
@@ -189,6 +190,22 @@ describe('markdownLite', () => {
 			['`code', false]
 		])('%j: %s', (text, expected) => {
 			expect(endsInsideFence(text)).toBe(expected);
+		});
+	});
+
+	describe('crafted messages', () => {
+		test.each(['\\*', '*\\'])('%j repeated up to the message limit is parsed quickly', (marker) => {
+			// the fake timers also stop the clock
+			vi.useRealTimers();
+			const text = marker.repeat(MESSAGE_CHAR_LIMIT / marker.length);
+			const start = performance.now();
+			parseInline(text);
+			expect(performance.now() - start).toBeLessThan(2000);
+		});
+
+		test('an escaped underscore counts as part of the word that follows it', () => {
+			expect(toPlainText('\\_www.example.com')).toBe('_www.example.com');
+			expect(toPlainText('\\__a_')).toBe('__a_');
 		});
 	});
 });
