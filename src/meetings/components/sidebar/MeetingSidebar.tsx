@@ -46,9 +46,9 @@ const SidebarContainer = styled(Container)`
 
 const ChangeSidebarStatusButton = styled.div`
 	position: absolute;
-	right: calc(-1rem - 2.25rem);
+	right: -2.25rem;
 	top: calc(50% - (15.09375rem / 2));
-	z-index: 1;
+	z-index: 39;
 `;
 
 const SidebarButton = styled(Button)`

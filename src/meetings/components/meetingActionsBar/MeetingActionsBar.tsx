@@ -32,7 +32,7 @@ import ConnectionQualityIndicator from '../tile/ConnectionQualityIndicator';
 
 const BarContainer = styled(Container)<{ $isHoovering: boolean }>`
 	position: absolute;
-	bottom: -1rem;
+	bottom: 0;
 	width: 100%;
 	transform: translateY(${({ $isHoovering }): string => ($isHoovering ? '-1rem' : '5rem')});
 	transition: transform 200ms linear;
