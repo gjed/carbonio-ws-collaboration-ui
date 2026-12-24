@@ -9,6 +9,7 @@ import {
 	createMeetingLinkFromOutside,
 	findAllPossiblePairs,
 	getMeetingIdFromLink,
+	isCloseToWidescreen,
 	maximiseRowsAndColumns,
 	maximiseTileSize,
 	MeetingSoundFeedback,
@@ -174,6 +175,20 @@ describe('MeetingsUtils', () => {
 				{ rows: 10, columns: 2 },
 				{ rows: 19, columns: 1 }
 			]);
+		});
+	});
+
+	describe('isCloseToWidescreen', () => {
+		test.each([
+			[1920, 1080, true],
+			[1600, 1000, true],
+			[1920, 940, true],
+			[1920, 930, false],
+			[1422, 1080, false],
+			[500, 900, false],
+			[0, 0, false]
+		])('%ix%i is close to 16:9: %s', (width, height, expected) => {
+			expect(isCloseToWidescreen({ width, height })).toBe(expected);
 		});
 	});
 

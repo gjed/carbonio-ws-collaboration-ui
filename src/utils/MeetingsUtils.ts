@@ -52,6 +52,10 @@ export const maximiseRowsAndColumns = (dimensions: Dimensions, tileWidth: number
 	return { rows, columns };
 };
 
+// Whether a cell is so close to 16:9 that a camera can cover it losing only a thin border
+export const isCloseToWidescreen = ({ width, height }: Dimensions): boolean =>
+	height > 0 && Math.abs(width / height / (16 / 9) - 1) <= 0.15;
+
 export const findAllPossiblePairs = (tiles: number): Grid[] => {
 	const rowIndices = range(2, tiles + 1);
 	const pairs = [{ rows: 1, columns: tiles }];

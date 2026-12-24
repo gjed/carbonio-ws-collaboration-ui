@@ -5,10 +5,11 @@
  */
 import React from 'react';
 
-import { screen, act } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { UserEvent } from '@testing-library/user-event';
 
 import Tile from './Tile';
+import * as useContainerDimensionsModule from '../../../hooks/useContainerDimensions';
 import useStore from '../../../store/Store';
 import {
 	createMockMeeting,
@@ -259,6 +260,40 @@ describe('Tile size', () => {
 	});
 });
 
+describe('Tile fitting', () => {
+	const entirelyShown = 'object-fit: contain';
+	const setupFillTile = (
+		size: { width: number; height: number },
+		props: Partial<React.ComponentProps<typeof Tile>> = {}
+	): HTMLVideoElement => {
+		vi.spyOn(useContainerDimensionsModule, 'default').mockReturnValue(size);
+		const { container } = setup(<Tile userId={user2.id} meetingId={meeting.id} fill {...props} />);
+		return container.querySelector('video')!;
+	};
+
+	test('a camera covers a cell close to 16:9', () => {
+		expect(setupFillTile({ width: 1600, height: 1000 })).toHaveStyle('object-fit: cover');
+	});
+
+	test('a camera is entirely shown in a cell far from 16:9', () => {
+		expect(setupFillTile({ width: 1422, height: 1080 })).toHaveStyle(entirelyShown);
+	});
+
+	test('a shared screen is never cropped', () => {
+		expect(setupFillTile({ width: 1920, height: 1080 }, { isScreenShare: true })).toHaveStyle(
+			entirelyShown
+		);
+	});
+
+	test('a portrait camera is never cropped', () => {
+		const video = setupFillTile({ width: 1920, height: 1080 });
+		Object.defineProperty(video, 'videoWidth', { value: 720 });
+		Object.defineProperty(video, 'videoHeight', { value: 1280 });
+		fireEvent.loadedData(video);
+		expect(video).toHaveStyle(entirelyShown);
+	});
+});
+
 describe('Tile actions', () => {
 	test('mute for all appears and works if I am a moderator', async () => {
 		const store = useStore.getState();
@@ -319,7 +354,16 @@ describe('Tile — downlink tile ceiling', () => {
 	];
 	const resizeCallbacks: Array<{ cb: ResizeObserverCallback; live: boolean }> = [];
 	const fireResize = (): void =>
-		act(() => resizeCallbacks.filter((o) => o.live).forEach((o) => o.cb([], {} as ResizeObserver)));
+		act(() =>
+			resizeCallbacks
+				.filter((o) => o.live)
+				.forEach((o) =>
+					o.cb(
+						[{ contentRect: { width: 0, height: 0 } } as ResizeObserverEntry],
+						{} as ResizeObserver
+					)
+				)
+		);
 	const ceilings = (): Record<string, number> => ({
 		...useStore.getState().activeMeeting?.tileCeilings
 	});
