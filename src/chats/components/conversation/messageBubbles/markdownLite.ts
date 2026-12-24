@@ -304,3 +304,35 @@ export function parseInline(text: string): InlineToken[] {
 
 	return tokens;
 }
+
+function inlineToPlainText(tokens: InlineToken[]): string {
+	return tokens
+		.map((token) => {
+			if ('children' in token) return inlineToPlainText(token.children);
+			return token.type === 'link' ? token.text : token.value;
+		})
+		.join('');
+}
+
+function blockToPlainText(block: Block): string {
+	switch (block.type) {
+		case 'blank':
+			return '';
+		case 'codeBlock':
+			return block.code;
+		case 'list':
+			return block.items
+				.map((item, index) => {
+					const marker = block.ordered ? `${block.start + index}.` : '•';
+					return `${marker} ${inlineToPlainText(parseInline(item))}`;
+				})
+				.join('\n');
+		default:
+			return inlineToPlainText(parseInline(block.content));
+	}
+}
+
+// the message without its markers, for places that show text and not elements
+export function toPlainText(source: string): string {
+	return parseBlocks(source).map(blockToPlainText).join('\n');
+}

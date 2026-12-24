@@ -14,6 +14,7 @@ import AttachmentSmallView from './AttachmentSmallView';
 import { ANIMATION_STYLES } from './BubbleAnimationsGlobalStyle';
 import BubbleFooter from './BubbleFooter';
 import BubbleHeader from './BubbleHeader';
+import { toPlainText } from './markdownLite';
 import useDarkReader from '../../../../hooks/useDarkReader';
 import useMessage from '../../../../hooks/useMessage';
 import { getUserName, getUserSelector } from '../../../../store/selectors/UsersSelectors';
@@ -125,7 +126,7 @@ const RepliedTextMessageSectionView: FC<RepliedTextMessageSectionViewProps> = ({
 		if (repliedMessage.type === MessageType.TEXT_MSG) {
 			return repliedMessage.attachment && repliedMessage.text === ''
 				? repliedMessage.attachment.name
-				: repliedMessage.text;
+				: toPlainText(repliedMessage.text);
 		}
 		return '';
 	}, [repliedMessage]);

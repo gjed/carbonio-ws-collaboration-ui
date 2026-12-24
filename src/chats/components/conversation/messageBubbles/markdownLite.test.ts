@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { InlineToken, parseBlocks, parseInline } from './markdownLite';
+import { InlineToken, parseBlocks, parseInline, toPlainText } from './markdownLite';
 
 const textOf = (tokens: InlineToken[]): string =>
 	tokens
@@ -119,6 +119,23 @@ describe('markdownLite', () => {
 			expect(parseBlocks('\\```\ntext\n```')).toEqual([
 				{ type: 'paragraph', content: '\\```\ntext\n```' }
 			]);
+		});
+	});
+
+	describe('toPlainText', () => {
+		test.each([
+			['**bold** *italic* ~~deleted~~ `code`', 'bold italic deleted code'],
+			['**bold with *italic* inside**', 'bold with italic inside'],
+			['see [the docs](https://example.com)', 'see the docs'],
+			['> quoted\n> text', 'quoted\ntext'],
+			['- one\n- **two**', '• one\n• two'],
+			['3. three\n4. four', '3. three\n4. four'],
+			['run\n```sh\nnpm test\n```\n\ndone', 'run\nnpm test\n\ndone'],
+			['2 \\* 3', '2 * 3'],
+			['plain text, 2 * 3 * 4, snake_case_name', 'plain text, 2 * 3 * 4, snake_case_name'],
+			['', '']
+		])('%j becomes %j', (source, expected) => {
+			expect(toPlainText(source)).toBe(expected);
 		});
 	});
 });
