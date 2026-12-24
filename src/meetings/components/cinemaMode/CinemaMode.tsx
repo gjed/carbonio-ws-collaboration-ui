@@ -21,6 +21,10 @@ import { MeetingViewProps } from '../../views/MeetingSkeleton';
 import Tile from '../tile/Tile';
 import WhoIsSpeaking from '../whoIsSpeaking/WhoIsSpeaking';
 
+const MainContainer = styled(Container)`
+	position: relative;
+`;
+
 const CustomContainer = styled(Container)`
 	overflow: hidden;
 	position: relative;
@@ -31,7 +35,10 @@ const CinemaContainer = styled(Container)`
 `;
 
 const CarouselContainer = styled(Container)`
-	position: relative;
+	position: absolute;
+	top: 0;
+	right: 0;
+	z-index: 10;
 	transition:
 		width 0.3s ease,
 		min-width 0.3s ease;
@@ -80,7 +87,7 @@ const CinemaMode = ({ children }: MeetingViewProps): ReactElement => {
 	}, [carouselIsVisible, centralTile, meetingId, setUpdateSubscription]);
 
 	return (
-		<Container orientation="horizontal">
+		<MainContainer orientation="horizontal">
 			<CustomContainer>
 				{!carouselIsVisible && <WhoIsSpeaking visibleTiles={[centralTile]} />}
 				<WhoIsSpeaking visibleTiles={concat(carouselTiles, centralTile)} />
@@ -95,7 +102,6 @@ const CinemaMode = ({ children }: MeetingViewProps): ReactElement => {
 				{children}
 			</CustomContainer>
 			<CarouselContainer
-				background={'gray0'}
 				width={carouselIsVisible ? '35%' : '0'}
 				minWidth={carouselIsVisible ? '10.375rem' : '0'}
 				maxWidth="18.75rem"
@@ -116,7 +122,7 @@ const CinemaMode = ({ children }: MeetingViewProps): ReactElement => {
 				</ChangeSidebarStatusButton>
 				{carouselIsVisible && <TilesBar carouselTiles={carouselTiles} centralTile={centralTile} />}
 			</CarouselContainer>
-		</Container>
+		</MainContainer>
 	);
 };
 
