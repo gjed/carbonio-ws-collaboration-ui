@@ -22,23 +22,15 @@ export type Block =
 	| { type: 'blank' }
 	| { type: 'quote'; content: string }
 	| { type: 'list'; ordered: boolean; start: number; items: string[] }
-	| { type: 'codeBlock'; language: string; code: string };
+	| { type: 'codeBlock'; language: string; info?: string; code: string };
 
-const FENCE_OPEN = /^```([^\s`]{0,50})\s{0,10}$/;
-const FENCE_CLOSE = /^```\s{0,10}$/;
+// opening line: up to three spaces, the backticks, the language and any other text
+const FENCE_OPEN = /^( {0,3})```[ \t]*([^\s`]{0,50})(?:\s([^`]*))?$/;
+const FENCE_CLOSE = /^ {0,3}```\s*$/;
+const FENCE_ONE_LINE = /^ {0,3}```(?!`)((?:(?!```).)+)```\s*$/;
 const QUOTE_LINE = /^> ?/;
 const UL_ITEM = /^[-*] /;
 const OL_ITEM = /^(\d{1,9})\. /;
-
-function startsBlock(line: string): boolean {
-	return (
-		line === '' ||
-		FENCE_OPEN.test(line) ||
-		QUOTE_LINE.test(line) ||
-		UL_ITEM.test(line) ||
-		OL_ITEM.test(line)
-	);
-}
 
 type BlockScan = { block: Block; next: number };
 
@@ -55,13 +47,30 @@ function consumeWhile(
 }
 
 function scanFence(lines: string[], index: number): BlockScan | null {
+	const oneLine = FENCE_ONE_LINE.exec(lines[index]);
+	if (oneLine?.[1].trim()) {
+		return {
+			block: { type: 'codeBlock', language: '', code: oneLine[1].trim() },
+			next: index + 1
+		};
+	}
+
 	const fence = FENCE_OPEN.exec(lines[index]);
 	if (!fence) return null;
 
-	// unclosed fence: the code block runs to the end of the message
 	const { taken, next } = consumeWhile(lines, index + 1, (line) => !FENCE_CLOSE.test(line));
+	// unclosed fence: the opening line stays literal text
+	if (next === lines.length) return null;
+
+	const [, indentation, language, info] = fence;
+	const indentationPattern = new RegExp(`^ {0,${indentation.length}}`);
 	return {
-		block: { type: 'codeBlock', language: fence[1], code: taken.join('\n') },
+		block: {
+			type: 'codeBlock',
+			language,
+			...(info?.trim() && { info: info.trim() }),
+			code: taken.map((line) => line.replace(indentationPattern, '')).join('\n')
+		},
 		next: next + 1
 	};
 }
@@ -91,9 +100,23 @@ function scanList(lines: string[], index: number): BlockScan | null {
 	};
 }
 
+function startsBlock(lines: string[], index: number): boolean {
+	const line = lines[index];
+	return (
+		line === '' ||
+		QUOTE_LINE.test(line) ||
+		UL_ITEM.test(line) ||
+		OL_ITEM.test(line) ||
+		scanFence(lines, index) !== null
+	);
+}
+
 function scanParagraph(lines: string[], index: number): BlockScan {
-	const { taken, next } = consumeWhile(lines, index, (line) => !startsBlock(line));
-	return { block: { type: 'paragraph', content: taken.join('\n') }, next };
+	let next = index + 1;
+	while (next < lines.length && !startsBlock(lines, next)) {
+		next += 1;
+	}
+	return { block: { type: 'paragraph', content: lines.slice(index, next).join('\n') }, next };
 }
 
 function scanBlock(lines: string[], index: number): BlockScan {

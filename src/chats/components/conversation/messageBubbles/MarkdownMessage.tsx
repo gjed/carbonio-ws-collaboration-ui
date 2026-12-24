@@ -150,10 +150,11 @@ const StyledPre = styled.pre`
 
 type CodeBlockProps = {
 	language: string;
+	info?: string;
 	code: string;
 };
 
-const CodeBlock: FC<CodeBlockProps> = ({ language, code }) => {
+const CodeBlock: FC<CodeBlockProps> = ({ language, info, code }) => {
 	const [t] = useTranslation();
 	const copyCodeLabel = t('action.copyCode', 'Copy code');
 	const codeCopiedLabel = t('feedback.codeCopied', 'Copied!');
@@ -181,7 +182,7 @@ const CodeBlock: FC<CodeBlockProps> = ({ language, code }) => {
 	return (
 		<CodeBlockWrapper>
 			<CodeHeader>
-				<span>{language || 'code'}</span>
+				<span>{[language || 'code', info].filter(Boolean).join(' ')}</span>
 			</CodeHeader>
 			<StyledPre>
 				<code>{code}</code>
@@ -260,7 +261,9 @@ const MarkdownMessage: FC<{ text: string }> = ({ text }) => {
 				);
 			}
 			case 'codeBlock':
-				return <CodeBlock key={key} language={block.language} code={block.code} />;
+				return (
+					<CodeBlock key={key} language={block.language} info={block.info} code={block.code} />
+				);
 			default:
 				return null;
 		}
