@@ -389,7 +389,8 @@ const MessageComposer: React.FC<ConversationMessageComposerProps> = ({
 			if (isInFence && e.key === 'Tab' && !e.shiftKey) {
 				e.preventDefault();
 				input.setRangeText('\t', input.selectionStart, input.selectionEnd, 'end');
-				setTextMessage(input.value);
+				// React would miss the change if the next key undid it
+				input.dispatchEvent(new Event('input', { bubbles: true }));
 			}
 			if (
 				!sendDisabled &&
@@ -402,7 +403,7 @@ const MessageComposer: React.FC<ConversationMessageComposerProps> = ({
 				sendMessage();
 			}
 		},
-		[sendDisabled, carbonioLanguage, sendMessage, setTextMessage]
+		[sendDisabled, carbonioLanguage, sendMessage]
 	);
 
 	useEffect(() => {
