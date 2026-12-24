@@ -43,28 +43,37 @@ type TileProps = {
 	isScreenShare?: boolean;
 	modalProps?: modalTileProps;
 	isPip?: boolean;
+	// Take the whole container instead of a 16:9 box with rounded corners
+	fill?: boolean;
 };
 
 const CustomTile = styled(Container)<{
-	$isTalking: boolean;
 	$isHovering: boolean;
 	$isPip: boolean;
-	$isHandRaised: boolean;
+	$fill: boolean;
 }>`
 	position: relative;
-	aspect-ratio: 16/9;
-	height: auto;
+	${({ $fill }): string =>
+		$fill ? 'height: 100%;' : 'aspect-ratio: 16/9; height: auto; border-radius: 0.5rem;'}
 	min-width: 9.375rem;
-	border-radius: 0.5rem;
-	${({ $isTalking, $isPip, theme }): string | false =>
-		!$isPip && $isTalking && `outline: 0.125rem solid ${theme.palette.success.regular};`}
-	${({ $isHandRaised, $isPip, theme }): string | false =>
-		!$isPip && $isHandRaised && `outline: 0.125rem solid ${theme.palette.warning.regular};`}
 	&:hover {
 		${HoverContainer} {
 			opacity: ${({ $isHovering, $isPip }): number => (!$isPip && $isHovering ? 1 : 0)};
 		}
 	}
+`;
+
+// Drawn inside the tile and above the video, so it is not clipped when the tile touches the window edge
+const TileOutline = styled.div<{ $isHandRaised: boolean }>`
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	outline: 0.125rem solid
+		${({ $isHandRaised, theme }): string =>
+			$isHandRaised ? theme.palette.warning.regular : theme.palette.success.regular};
+	outline-offset: -0.125rem;
+	pointer-events: none;
+	z-index: ${Z_INDEX_RANK.TILE_INFO};
 `;
 
 const CustomShimmer = styled(Shimmer.Logo)`
@@ -74,23 +83,31 @@ const CustomShimmer = styled(Shimmer.Logo)`
 `;
 
 const CustomContainer = styled(Container)`
-	aspect-ratio: 16/9;
 	position: absolute;
 `;
 
 const VideoEl = styled.video<{
 	$isScreenShare: boolean;
 	$isPortrait: boolean;
+	$fill: boolean;
 }>`
 	${({ $isScreenShare, $isPortrait }): string | false =>
 		!$isScreenShare && !$isPortrait && 'object-fit: cover;'}
-	aspect-ratio: 16/9;
-	width: inherit;
-	border-radius: 0.5rem;
+	${({ $fill }): string =>
+		$fill
+			? 'width: 100%; height: 100%; min-height: 0;'
+			: 'aspect-ratio: 16/9; width: inherit; border-radius: 0.5rem;'}
 	z-index: ${Z_INDEX_RANK.TILE_VIDEO};
 `;
 
-const Tile: React.FC<TileProps> = ({ userId, meetingId, isScreenShare, modalProps, isPip }) => {
+const Tile: React.FC<TileProps> = ({
+	userId,
+	meetingId,
+	isScreenShare,
+	modalProps,
+	isPip,
+	fill = false
+}) => {
 	const audioStatus = useStore((store) => getParticipantAudioStatus(store, meetingId, userId));
 	const videoStatus = useStore((store) => getParticipantVideoStatus(store, meetingId, userId));
 	const userIsTalking = useStore((store) => getUserIsTalking(store, userId ?? ''));
@@ -144,6 +161,8 @@ const Tile: React.FC<TileProps> = ({ userId, meetingId, isScreenShare, modalProp
 		if (isScreenShare) return true;
 		return videoStatus;
 	}, [isScreenShare, modalProps, videoStatus]);
+
+	const showOutline = !isPip && !isScreenShare && (userIsTalking || userHasHandRaised);
 
 	const showHoverContainer = useMemo(
 		() => !modalProps && !isPip && (canUsePinFeature || muteForAllHasToAppear),
@@ -242,12 +261,13 @@ const Tile: React.FC<TileProps> = ({ userId, meetingId, isScreenShare, modalProp
 			background={'text'}
 			data-testid="tile"
 			width="100%"
-			$isTalking={userIsTalking && !isScreenShare}
 			ref={hoverRef}
 			$isHovering={isHoovering}
 			$isPip={!!isPip}
-			$isHandRaised={userHasHandRaised && !isScreenShare}
+			$fill={fill}
+			borderRadius={fill ? 'none' : 'regular'}
 		>
+			{showOutline && <TileOutline data-testid="tile_outline" $isHandRaised={userHasHandRaised} />}
 			{showHoverContainer && (
 				<TileHoverContainer
 					meetingId={meetingId}
@@ -272,10 +292,11 @@ const Tile: React.FC<TileProps> = ({ userId, meetingId, isScreenShare, modalProp
 				ref={modalProps ? modalProps.streamRef : streamRef}
 				$isScreenShare={!!isScreenShare}
 				$isPortrait={isPortraitVideo}
+				$fill={fill}
 				onLoadedData={handleLoadedData}
 			/>
 			{!videoStreamEnabled && (
-				<CustomContainer data-testid="avatar_box" height="fit">
+				<CustomContainer data-testid="avatar_box">
 					<TileAvatarComponent userId={userId} />
 				</CustomContainer>
 			)}
