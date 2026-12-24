@@ -50,6 +50,15 @@ describe('PinMessage', () => {
 			expect(screen.getByTestId(iconClose)).toBeVisible();
 		});
 
+		it('should render the collapsed message without Markdown markers', () => {
+			const mockedTextMessage = createMockTextMessage({
+				roomId: oneToOneRoom.id,
+				text: 'use **`npm test`** first'
+			});
+			setup(<PinMessage pinnedMessage={mockedTextMessage} />);
+			expect(screen.getByText('use npm test first')).toBeVisible();
+		});
+
 		it('should render the user pin message', () => {
 			const mockedTextMessage = createMockTextMessage({
 				id: 'idSimpleTextMessage',

@@ -28,6 +28,18 @@ describe('Test display message browser notification', () => {
 		expect(mockNotify).toHaveBeenCalled();
 	});
 
+	test('The notification shows the message without Markdown markers', async () => {
+		const newMessage = createMockTextMessage({
+			roomId: room.id,
+			from: user.id,
+			text: 'use **`npm test`** first'
+		});
+		await displayMessageBrowserNotification(newMessage);
+		expect(mockNotify).toHaveBeenCalledWith(
+			expect.objectContaining({ message: expect.stringContaining('use npm test first') })
+		);
+	});
+
 	test('Avoid sending desktop notification on my message', async () => {
 		const newMessage = createMockTextMessage({ roomId: room.id, from: loggedUser.id });
 		await displayMessageBrowserNotification(newMessage);

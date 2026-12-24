@@ -6,6 +6,7 @@
 import { getNotificationManager, IS_FOCUS_MODE } from '@zextras/carbonio-shell-ui';
 import { includes } from 'lodash';
 
+import { toPlainText } from '../../../chats/components/conversation/messageBubbles/markdownLite';
 import { CHATS_ROUTE } from '../../../constants/appConstants';
 import { EventName, sendCustomEvent } from '../../../hooks/useEventListener';
 import useStore from '../../../store/Store';
@@ -43,7 +44,10 @@ const displayMessageBrowserNotification = async (message: TextMessage): Promise<
 	if (displayChatNotification(message.roomId) && notMyMessage) {
 		const senderName = await UserDataRetriever.getAsyncUsername(message.from);
 		const title = room.type === RoomType.ONE_TO_ONE ? senderName || '' : room.name;
-		const text = message.attachment && message.text === '' ? message.attachment.name : message.text;
+		const text =
+			message.attachment && message.text === ''
+				? message.attachment.name
+				: toPlainText(message.text);
 
 		const textMessage =
 			room.type === RoomType.ONE_TO_ONE ? text : `${senderName?.split(' ')[0]}: ${text}`;
