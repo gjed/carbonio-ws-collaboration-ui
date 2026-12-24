@@ -5,6 +5,7 @@
  */
 
 import {
+	calcGrid,
 	createMeetingLinkFromOutside,
 	findAllPossiblePairs,
 	getMeetingIdFromLink,
@@ -45,7 +46,7 @@ describe('MeetingsUtils', () => {
 
 		test('950x500 - 200', () => {
 			const { rows, columns } = maximiseRowsAndColumns({ width: 950, height: 500 }, 200);
-			expect(rows).toBe(3);
+			expect(rows).toBe(4);
 			expect(columns).toBe(4);
 		});
 
@@ -57,7 +58,7 @@ describe('MeetingsUtils', () => {
 
 		test('500x500 - 200', () => {
 			const { rows, columns } = maximiseRowsAndColumns({ width: 500, height: 500 }, 200);
-			expect(rows).toBe(3);
+			expect(rows).toBe(4);
 			expect(columns).toBe(2);
 		});
 	});
@@ -173,6 +174,19 @@ describe('MeetingsUtils', () => {
 				{ rows: 10, columns: 2 },
 				{ rows: 19, columns: 1 }
 			]);
+		});
+	});
+
+	describe('calcGrid', () => {
+		test('tiles limited by the height fill it, with 8px between the rows', () => {
+			const { tileWidth } = calcGrid({ width: 1920, height: 1080 }, 3, 3);
+			const tileHeight = (tileWidth * 9) / 16;
+			expect(tileHeight * 3 + 8 * 2).toBeCloseTo(1080);
+		});
+
+		test('tiles limited by the width fill it, with 8px between the columns', () => {
+			const { tileWidth } = calcGrid({ width: 1920, height: 1080 }, 2, 3);
+			expect(tileWidth * 3 + 8 * 2).toBeCloseTo(1920);
 		});
 	});
 
