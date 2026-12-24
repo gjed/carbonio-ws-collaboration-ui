@@ -67,6 +67,10 @@ const AccordionContainer = styled(Container)`
 	}
 `;
 
+// The open accordions set their own visibility, so a hidden parent does not keep the keyboard out of them.
+// React 18 does not know the attribute and wants a string.
+const INERT_ATTRIBUTE = { inert: '' };
+
 const MeetingSidebar = (): ReactElement => {
 	const { meetingId } = useContext(RouterContext);
 
@@ -125,6 +129,7 @@ const MeetingSidebar = (): ReactElement => {
 				mainAlignment="space-between"
 				style={{ overflow: 'hidden', visibility: sidebarIsVisible ? 'visible' : 'hidden' }}
 				data-testid="meeting_sidebar_content"
+				{...(!sidebarIsVisible && INERT_ATTRIBUTE)}
 			>
 				<Container
 					height="fit"
