@@ -4,7 +4,15 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { parseBlocks } from './markdownLite';
+import { InlineToken, parseBlocks, parseInline } from './markdownLite';
+
+const textOf = (tokens: InlineToken[]): string =>
+	tokens
+		.map((token) => {
+			if ('children' in token) return textOf(token.children);
+			return token.type === 'link' ? token.text : token.value;
+		})
+		.join('');
 
 describe('markdownLite', () => {
 	describe('fences', () => {
@@ -67,6 +75,49 @@ describe('markdownLite', () => {
 		test('backticks inside a line of code do not close the block', () => {
 			expect(parseBlocks('```js\nconst fence = "```";\n```')).toEqual([
 				{ type: 'codeBlock', language: 'js', code: 'const fence = "```";' }
+			]);
+		});
+	});
+
+	describe('escapes', () => {
+		test.each([
+			['\\*not italic\\*', '*not italic*'],
+			['\\*\\*not bold\\*\\*', '**not bold**'],
+			['\\_\\_init\\_\\_', '__init__'],
+			['\\~~not deleted~~', '~~not deleted~~'],
+			['\\`not code\\`', '`not code`']
+		])('%s prints the characters', (source, expected) => {
+			const tokens = parseInline(source);
+			expect(tokens.every((token) => token.type === 'text')).toBe(true);
+			expect(textOf(tokens)).toBe(expected);
+		});
+
+		test('an escaped delimiter does not close the emphasis', () => {
+			const [token, ...others] = parseInline('*2 \\* 3*');
+			expect(others).toHaveLength(0);
+			expect(token.type).toBe('em');
+			expect(textOf([token])).toBe('2 * 3');
+		});
+
+		test('a backslash before any other character is kept', () => {
+			expect(parseInline('C:\\Users\\marco')).toEqual([
+				{ type: 'text', value: 'C:\\Users\\marco' }
+			]);
+		});
+
+		test('a backslash inside inline code is kept', () => {
+			expect(parseInline('`a\\*b`')).toEqual([{ type: 'code', value: 'a\\*b' }]);
+		});
+
+		test('the text of a link is unescaped, its address is not', () => {
+			expect(parseInline('[a\\_b](https://example.com/a\\_b)')).toEqual([
+				{ type: 'link', href: 'https://example.com/a\\_b', text: 'a_b' }
+			]);
+		});
+
+		test('an escaped fence does not open a block', () => {
+			expect(parseBlocks('\\```\ntext\n```')).toEqual([
+				{ type: 'paragraph', content: '\\```\ntext\n```' }
 			]);
 		});
 	});

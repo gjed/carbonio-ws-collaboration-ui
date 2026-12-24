@@ -6,9 +6,10 @@
 
 // Chat-oriented markdown subset: everything not in the whitelist below stays
 // literal by construction (headings, hr, tables, images, indentation, blank
-// lines). Compared to CommonMark we intentionally drop: backslash escapes,
-// HTML entities, reference-style links, nested blockquotes, multi-line list
-// items, emphasis spanning newlines, bold-inside-italic with * markers.
+// lines). Compared to CommonMark we intentionally drop: HTML entities,
+// reference-style links, nested blockquotes, multi-line list items, emphasis
+// spanning newlines, bold-inside-italic with * markers. A backslash escapes
+// only the characters in ESCAPE.
 
 export type InlineToken =
 	| { type: 'text'; value: string }
@@ -146,6 +147,7 @@ export function parseBlocks(source: string): Block[] {
 	return blocks;
 }
 
+const ESCAPE = /\\([*_~`])/;
 const CODE_SPAN = /`([^`\n]{1,2000})`/;
 const IMAGE = /!\[[^\]\n]{0,500}\]\([^)\n]{0,2000}\)/;
 const LINK = /\[([^\]\n]{1,500})\]\((https?:\/\/[^)\s]{1,2000}|mailto:[^)\s]{1,320})\)/;
@@ -154,12 +156,13 @@ const BARE_URL = /https?:\/\/[^\s<>]{1,2000}/;
 const WWW_URL = /(?<![\w.])www\.[A-Za-z0-9-]{1,63}\.[^\s<>]{2,500}/;
 const EMAIL = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,24}/;
 // delimiters must hug their content (no inner leading/trailing space) so
-// literal uses like "2 * 3 * 4" or snake_case identifiers are left alone
-const STRONG_ASTERISK = /\*\*(?!\s)([^\n]{1,1000}?)(?<!\s)\*\*/;
-const STRONG_UNDERSCORE = /(?<!\w)__(?!\s)([^\n]{1,1000}?)(?<!\s)__(?!\w)/;
-const EM_ASTERISK = /\*(?![\s*])([^*\n]{1,1000}?)(?<!\s)\*/;
-const EM_UNDERSCORE = /(?<!\w)_(?![\s_])([^_\n]{1,1000}?)(?<!\s)_(?!\w)/;
-const DEL = /~~(?!\s)([^\n]{1,1000}?)(?<!\s)~~/;
+// literal uses like "2 * 3 * 4" or snake_case identifiers are left alone; an
+// escaped delimiter does not close the emphasis
+const STRONG_ASTERISK = /\*\*(?!\s)([^\n]{1,1000}?)(?<![\s\\])\*\*/;
+const STRONG_UNDERSCORE = /(?<!\w)__(?!\s)([^\n]{1,1000}?)(?<![\s\\])__(?!\w)/;
+const EM_ASTERISK = /\*(?![\s*])((?:\\\*|[^*\n]){1,1000}?)(?<![\s\\])\*/;
+const EM_UNDERSCORE = /(?<!\w)_(?![\s_])((?:\\_|[^_\n]){1,1000}?)(?<![\s\\])_(?!\w)/;
+const DEL = /~~(?!\s)([^\n]{1,1000}?)(?<![\s\\])~~/;
 
 // bare URLs often end a sentence: trailing punctuation is not part of the link
 function trimBareUrl(url: string): string {
@@ -190,6 +193,13 @@ function emphasisRule(pattern: RegExp, emphasis: 'strong' | 'em' | 'del'): Inlin
 
 const RULES: InlineRule[] = [
 	{
+		pattern: ESCAPE,
+		toResult: (match): RuleResult => ({
+			token: { type: 'text', value: match[1] },
+			length: match[0].length
+		})
+	},
+	{
 		pattern: CODE_SPAN,
 		toResult: (match): RuleResult => ({
 			token: { type: 'code', value: match[1] },
@@ -210,7 +220,11 @@ const RULES: InlineRule[] = [
 	{
 		pattern: LINK,
 		toResult: (match): RuleResult => ({
-			token: { type: 'link', href: match[2], text: match[1] },
+			token: {
+				type: 'link',
+				href: match[2],
+				text: match[1].replaceAll(new RegExp(ESCAPE, 'g'), '$1')
+			},
 			length: match[0].length
 		})
 	},
