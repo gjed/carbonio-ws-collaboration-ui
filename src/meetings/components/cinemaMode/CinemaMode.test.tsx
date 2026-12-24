@@ -5,9 +5,10 @@
  */
 import React from 'react';
 
-import { screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 
 import CinemaMode from './CinemaMode';
+import * as useContainerDimensionsModule from '../../../hooks/useContainerDimensions';
 import useStore from '../../../store/Store';
 import {
 	createMockMeeting,
@@ -63,5 +64,32 @@ describe('CinemaMode', () => {
 		routerContextSetup(<CinemaMode />, { meetingId: groupMeeting.id });
 		const cinemaModeView = await screen.findByTestId('cinemaModeView');
 		expect(cinemaModeView).toBeInTheDocument();
+	});
+
+	test('The wheel zooms the main tile and not the ones of the strip', async () => {
+		vi.spyOn(useContainerDimensionsModule, 'default').mockReturnValue({ width: 300, height: 800 });
+		const store: RootStore = useStore.getState();
+		store.addRooms([groupRoom]);
+		store.addMeetings([
+			{
+				...groupMeeting,
+				participants: groupMeeting.participants.map((participant) => ({
+					...participant,
+					videoStreamEnabled: true
+				}))
+			}
+		]);
+		store.meetingConnection(groupMeeting.id);
+		routerContextSetup(<CinemaMode />, { meetingId: groupMeeting.id });
+
+		const mainTile = within(await screen.findByTestId('cinemaModeView')).getByTestId('tile');
+		const [stripTile] = within(screen.getByTestId('participantStrip')).getAllByTestId('tile');
+
+		fireEvent.wheel(stripTile, { deltaY: -300 });
+		expect(stripTile.querySelector('video')?.style.transform).toBe('');
+		expect(mainTile.querySelector('video')?.style.transform).toBe('');
+
+		fireEvent.wheel(mainTile, { deltaY: -300 });
+		expect(mainTile.querySelector('video')?.style.transform).toMatch(/scale\(1\.8/);
 	});
 });

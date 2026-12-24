@@ -8,13 +8,16 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import styled from '@emotion/styled';
 import { Container, Shimmer } from '@zextras/carbonio-design-system';
+import { useTranslation } from 'react-i18next';
 
 import TileAvatarComponent from './TileAvatarComponent';
 import TileHoverContainer, { HoverContainer } from './TileHoverContainer';
 import TileUserInfo from './TileUserInfo';
+import TileZoomControls from './TileZoomControls';
 import useContainerDimensions from '../../../hooks/useContainerDimensions';
 import useMuteForAll from '../../../hooks/useMuteForAll';
 import usePinnedTile from '../../../hooks/usePinnedTile';
+import useZoomPan from '../../../hooks/useZoomPan';
 import { TOP_RUNG } from '../../../network/webRTC/inboundQualityController';
 import { ceilingRungForHeight } from '../../../network/webRTC/tileCeiling';
 import {
@@ -31,6 +34,11 @@ import useStore from '../../../store/Store';
 import { Z_INDEX_RANK } from '../../../types/generics';
 import { STREAM_TYPE } from '../../../types/store/ActiveMeetingTypes';
 import { isCloseToWidescreen } from '../../../utils/MeetingsUtils';
+import { MIN_SCALE } from '../../../utils/zoomUtils';
+
+const SCREEN_MAX_SCALE = 4;
+// Cameras are sent at 720p at most, a bigger zoom would only show the blur
+const CAMERA_MAX_SCALE = 2;
 
 type modalTileProps = {
 	streamRef: React.MutableRefObject<HTMLVideoElement | null>;
@@ -45,7 +53,7 @@ type TileProps = {
 	isScreenShare?: boolean;
 	modalProps?: modalTileProps;
 	isPip?: boolean;
-	// Take the whole container instead of a 16:9 box with rounded corners
+	// Take the whole container instead of a 16:9 box with rounded corners, and allow to zoom the video
 	fill?: boolean;
 };
 
@@ -53,6 +61,8 @@ const CustomTile = styled(Container)<{
 	$isHovering: boolean;
 	$isPip: boolean;
 	$fill: boolean;
+	$isZoomable: boolean;
+	$isZoomed: boolean;
 }>`
 	position: relative;
 	${({ $fill }): string =>
@@ -61,7 +71,22 @@ const CustomTile = styled(Container)<{
 	&:hover {
 		${HoverContainer} {
 			opacity: ${({ $isHovering, $isPip }): number => (!$isPip && $isHovering ? 1 : 0)};
+			${({ $fill }): string | false => $fill && 'background: none;'}
 		}
+	}
+	${({ $isZoomable }): string | false =>
+		$isZoomable && 'overflow: hidden; touch-action: none; user-select: none;'}
+	${({ $isZoomed }): string | false => $isZoomed && 'cursor: grab;'}
+	&:focus {
+		outline: none;
+	}
+	&:focus-visible::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border: 0.125rem solid ${({ theme }): string => theme.palette.primary.regular};
+		pointer-events: none;
+		z-index: ${Z_INDEX_RANK.TILE_HOVER};
 	}
 `;
 
@@ -108,6 +133,12 @@ const Tile: React.FC<TileProps> = ({
 	isPip,
 	fill = false
 }) => {
+	const [t] = useTranslation();
+	const zoomableTileLabel = t(
+		'meeting.zoom.tile',
+		'Video. Press plus or minus to zoom, zero to reset the zoom and the arrows to move'
+	);
+
 	const audioStatus = useStore((store) => getParticipantAudioStatus(store, meetingId, userId));
 	const videoStatus = useStore((store) => getParticipantVideoStatus(store, meetingId, userId));
 	const userIsTalking = useStore((store) => getUserIsTalking(store, userId ?? ''));
@@ -166,6 +197,22 @@ const Tile: React.FC<TileProps> = ({
 	const coversTile =
 		!isScreenShare && !isPortraitVideo && (!fill || isCloseToWidescreen(tileDimensions));
 
+	const isZoomable = fill && !!videoStreamEnabled;
+	const { zoom, zoomIn, zoomOut, reset } = useZoomPan({
+		tileRef: hoverRef,
+		videoRef: streamRef,
+		enabled: isZoomable,
+		maxScale: isScreenShare ? SCREEN_MAX_SCALE : CAMERA_MAX_SCALE,
+		cover: coversTile
+	});
+	const isZoomed = zoom.scale > MIN_SCALE;
+
+	useEffect(() => reset(), [isScreenShare, reset, userId, videoStream]);
+
+	useEffect(() => {
+		if (!isPinned) reset();
+	}, [isPinned, reset]);
+
 	const showOutline = !isPip && !isScreenShare && (userIsTalking || userHasHandRaised);
 
 	const showHoverContainer = useMemo(
@@ -222,12 +269,12 @@ const Tile: React.FC<TileProps> = ({
 	);
 
 	// Webcam tiles publish a per-feed downlink ceiling from their rendered size: the inbound controller
-	// never requests a tier bigger than the tile needs. Featured tiles (pinned / fullscreen / cinema
-	// central) are never capped; central tiles are naturally large enough to resolve to the top tier.
+	// never requests a tier bigger than the tile needs. Featured tiles (pinned / fullscreen / zoomed)
+	// are never capped; central tiles are naturally large enough to resolve to the top tier.
 	// Screen tiles are not measured. The ceiling is published only by the ResizeObserver, which delivers
 	// the settled (post-layout) size; the controller defers a feed's first request until the ceiling
 	// exists, so an eager pre-layout measurement is not needed (it would publish a transient wrong tier).
-	const isFeaturedTile = isPinned || !!modalProps;
+	const isFeaturedTile = isPinned || !!modalProps || isZoomed;
 	useEffect(() => {
 		if (!publishesCeiling || !meetingId || !userId) return undefined;
 		const tileEl = hoverRef.current;
@@ -269,6 +316,9 @@ const Tile: React.FC<TileProps> = ({
 			$isHovering={isHoovering}
 			$isPip={!!isPip}
 			$fill={fill}
+			$isZoomable={isZoomable}
+			$isZoomed={isZoomed}
+			{...(isZoomable && { tabIndex: 0, role: 'group', 'aria-label': zoomableTileLabel })}
 			borderRadius={fill ? 'none' : 'regular'}
 		>
 			{showOutline && <TileOutline data-testid="tile_outline" $isHandRaised={userHasHandRaised} />}
@@ -296,8 +346,16 @@ const Tile: React.FC<TileProps> = ({
 				ref={modalProps ? modalProps.streamRef : streamRef}
 				$cover={coversTile}
 				$fill={fill}
+				style={
+					isZoomed
+						? { transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})` }
+						: undefined
+				}
 				onLoadedData={handleLoadedData}
 			/>
+			{isZoomable && (
+				<TileZoomControls scale={zoom.scale} zoomIn={zoomIn} zoomOut={zoomOut} reset={reset} />
+			)}
 			{!videoStreamEnabled && (
 				<CustomContainer data-testid="avatar_box">
 					<TileAvatarComponent userId={userId} />
