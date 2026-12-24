@@ -12,6 +12,7 @@ import { Container, Shimmer } from '@zextras/carbonio-design-system';
 import TileAvatarComponent from './TileAvatarComponent';
 import TileHoverContainer, { HoverContainer } from './TileHoverContainer';
 import TileUserInfo from './TileUserInfo';
+import useContainerDimensions from '../../../hooks/useContainerDimensions';
 import useMuteForAll from '../../../hooks/useMuteForAll';
 import usePinnedTile from '../../../hooks/usePinnedTile';
 import { TOP_RUNG } from '../../../network/webRTC/inboundQualityController';
@@ -29,6 +30,7 @@ import { getUserId } from '../../../store/selectors/SessionSelectors';
 import useStore from '../../../store/Store';
 import { Z_INDEX_RANK } from '../../../types/generics';
 import { STREAM_TYPE } from '../../../types/store/ActiveMeetingTypes';
+import { isCloseToWidescreen } from '../../../utils/MeetingsUtils';
 
 type modalTileProps = {
 	streamRef: React.MutableRefObject<HTMLVideoElement | null>;
@@ -87,12 +89,10 @@ const CustomContainer = styled(Container)`
 `;
 
 const VideoEl = styled.video<{
-	$isScreenShare: boolean;
-	$isPortrait: boolean;
+	$cover: boolean;
 	$fill: boolean;
 }>`
-	${({ $isScreenShare, $isPortrait }): string | false =>
-		!$isScreenShare && !$isPortrait && 'object-fit: cover;'}
+	object-fit: ${({ $cover }): string => ($cover ? 'cover' : 'contain')};
 	${({ $fill }): string =>
 		$fill
 			? 'width: 100%; height: 100%; min-height: 0;'
@@ -161,6 +161,10 @@ const Tile: React.FC<TileProps> = ({
 		if (isScreenShare) return true;
 		return videoStatus;
 	}, [isScreenShare, modalProps, videoStatus]);
+
+	const tileDimensions = useContainerDimensions(hoverRef);
+	const coversTile =
+		!isScreenShare && !isPortraitVideo && (!fill || isCloseToWidescreen(tileDimensions));
 
 	const showOutline = !isPip && !isScreenShare && (userIsTalking || userHasHandRaised);
 
@@ -290,8 +294,7 @@ const Tile: React.FC<TileProps> = ({
 				muted={modalProps ? modalProps.streamMuted : true}
 				controls={false}
 				ref={modalProps ? modalProps.streamRef : streamRef}
-				$isScreenShare={!!isScreenShare}
-				$isPortrait={isPortraitVideo}
+				$cover={coversTile}
 				$fill={fill}
 				onLoadedData={handleLoadedData}
 			/>
