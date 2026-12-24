@@ -69,6 +69,15 @@ describe('Meeting action bar', () => {
 		expect(buttons).toHaveLength(8);
 	});
 
+	test('only the buttons of the bar catch the pointer, not its empty parts', async () => {
+		routerContextSetup(<MeetingActionsBar streamsWrapperRef={streamRef} />, {
+			meetingId: meeting.id
+		});
+		expect(await screen.findByTestId('meeting-action-bar')).toHaveStyle('pointer-events: none');
+		expect(screen.getByTestId('main_actions_wrapper')).toHaveStyle('pointer-events: auto');
+		expect(screen.getByTestId('second_actions_wrapper')).toHaveStyle('pointer-events: auto');
+	});
+
 	test('Meeting duration is displayed', async () => {
 		routerContextSetup(<MeetingActionsBar streamsWrapperRef={streamRef} />, {
 			meetingId: meeting.id

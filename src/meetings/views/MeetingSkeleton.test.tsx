@@ -109,8 +109,7 @@ describe('Grid mode meeting view', () => {
 	test('Close the meeting', async () => {
 		const spyOnLeaveMeeting = vi.spyOn(api, 'leaveMeeting');
 		const { user } = storeSetupGroupMeetingSkeleton();
-		const meetingActionBar = await screen.findByTestId(meetingActionBarLabel);
-		await user.hover(meetingActionBar);
+		await user.hover(await screen.findByTestId('main_actions_wrapper'));
 
 		const endMeetingButton = await screen.findByTestId('icon: LogOutOutline');
 		await user.click(endMeetingButton);
@@ -122,8 +121,7 @@ describe('Grid mode meeting view', () => {
 
 	test('User click once leave button and then move away', async () => {
 		const { user } = storeSetupGroupMeetingSkeleton();
-		const meetingActionBar = await screen.findByTestId(meetingActionBarLabel);
-		await user.hover(meetingActionBar);
+		await user.hover(await screen.findByTestId('main_actions_wrapper'));
 
 		const endMeetingButton = await screen.findByTestId('icon: LogOutOutline');
 		await user.click(endMeetingButton);
