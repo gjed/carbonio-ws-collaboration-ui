@@ -21,7 +21,10 @@ import {
 import { routerContextSetup } from '../../../tests/test-utils';
 import { MeetingBe } from '../../../types/network/models/meetingBeTypes';
 import { RoomBe, RoomType } from '../../../types/network/models/roomBeTypes';
-import { VirtualBackgroundType } from '../../../types/store/ActiveMeetingTypes';
+import {
+	MeetingAccordionType,
+	VirtualBackgroundType
+} from '../../../types/store/ActiveMeetingTypes';
 
 const sessionUser = createMockUser({ id: 'sessionId', name: 'Session User' });
 const user1 = createMockUser({ id: 'user1', name: 'User 1' });
@@ -99,6 +102,7 @@ beforeEach(() => {
 	store.addRooms([oneToOneRoom, groupRoom, temporaryRoom, temporaryRoomMod]);
 	store.addMeetings([oneToOneMeeting, groupMeeting, scheduledMeeting, scheduledMeetingMod]);
 	store.meetingConnection(oneToOneMeeting.id);
+	store.setMeetingSidebarStatus(MeetingAccordionType.GENERAL, true);
 	store.setWaitingList(scheduledMeetingMod.id, [user1.id]);
 });
 
@@ -158,6 +162,14 @@ describe('Meeting sidebar', () => {
 		routerContextSetup(<MeetingSidebar />, { meetingId: oneToOneMeeting.id });
 		const recordingAccordion = screen.queryByText(/Recording/);
 		expect(recordingAccordion).not.toBeInTheDocument();
+	});
+
+	test('is closed by default, without focusable content', () => {
+		useStore.getState().meetingConnection(oneToOneMeeting.id);
+		routerContextSetup(<MeetingSidebar />, { meetingId: oneToOneMeeting.id });
+		expect(screen.getByTestId('meeting_sidebar')).toHaveStyle('width: 0');
+		expect(screen.getByTestId('meeting_sidebar_content')).not.toBeVisible();
+		expect(screen.getByTestId('sidebar_button')).toBeVisible();
 	});
 
 	test('toggle Sidebar', async () => {

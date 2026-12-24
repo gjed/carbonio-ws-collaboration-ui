@@ -116,7 +116,12 @@ const MeetingSidebar = (): ReactElement => {
 			mainAlignment="flex-end"
 			data-testid="meeting_sidebar"
 		>
-			<Container height="100%" mainAlignment="space-between" style={{ overflow: 'hidden' }}>
+			<Container
+				height="100%"
+				mainAlignment="space-between"
+				style={{ overflow: 'hidden', visibility: sidebarIsVisible ? 'visible' : 'hidden' }}
+				data-testid="meeting_sidebar_content"
+			>
 				<Container
 					height="fit"
 					maxHeight={meetingChatVisibility === MeetingChatVisibility.OPEN ? '50%' : 'fill'}
