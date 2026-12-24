@@ -3,25 +3,22 @@
  *
  * SPDX-License-Identifier: AGPL-3.0-only
  */
-import React, { ReactElement, useContext, useEffect, useMemo, useRef } from 'react';
+import React, { ReactElement, useContext, useEffect, useMemo } from 'react';
 
 import styled from '@emotion/styled';
 import { Container, Text } from '@zextras/carbonio-design-system';
 import { useTranslation } from 'react-i18next';
 
-import useContainerDimensions from '../../../hooks/useContainerDimensions';
 import { getCentralTileData } from '../../../store/selectors/MeetingSelectors';
 import { getUserId } from '../../../store/selectors/SessionSelectors';
 import useStore from '../../../store/Store';
 import { STREAM_TYPE, Subscription } from '../../../types/store/ActiveMeetingTypes';
-import { calcScaleDivisor } from '../../../utils/styleUtils';
 import { RouterContext } from '../../contexts/routerContext';
 import { MeetingViewProps } from '../../views/MeetingSkeleton';
 import Tile from '../tile/Tile';
 
 const FaceToFace = styled(Container)`
 	position: relative;
-	padding: 3.25rem;
 `;
 
 const MyStreamContainer = styled(Container)`
@@ -35,10 +32,6 @@ const MyStreamContainer = styled(Container)`
 		opacity: 0;
 	}
 	box-shadow: 0 0 0.625rem rgba(0, 0, 0, 0.3);
-`;
-
-const CentralTile = styled(Container)`
-	border-radius: 0.5rem;
 `;
 
 const FaceToFaceMode = ({ children }: MeetingViewProps): ReactElement => {
@@ -55,10 +48,6 @@ const FaceToFaceMode = ({ children }: MeetingViewProps): ReactElement => {
 	const localId = useStore(getUserId);
 	const setUpdateSubscription = useStore((store) => store.setUpdateSubscription);
 
-	const faceToFaceRef = useRef<null | HTMLDivElement>(null);
-
-	const faceToFaceDimensions = useContainerDimensions(faceToFaceRef);
-
 	useEffect(() => {
 		if (centralTile) {
 			const subscription: Subscription = { userId: centralTile.userId, type: centralTile.type };
@@ -66,36 +55,25 @@ const FaceToFaceMode = ({ children }: MeetingViewProps): ReactElement => {
 		}
 	}, [centralTile, meetingId, setUpdateSubscription]);
 
-	const centralTileWidth = useMemo(() => {
-		const tileHeight = (faceToFaceDimensions.width / 16) * 9;
-		let tileWidth;
-		tileWidth = faceToFaceDimensions.width;
-		if (tileHeight >= faceToFaceDimensions.height) {
-			tileWidth = (faceToFaceDimensions.height / 9) * 16;
-		}
-		return `${tileWidth / calcScaleDivisor()}rem`;
-	}, [faceToFaceDimensions]);
-
 	const centralContentToDisplay = useMemo(
 		() =>
 			centralTile ? (
-				<CentralTile width={centralTileWidth} height="fit" background={'text'}>
-					<Tile
-						userId={centralTile.userId}
-						meetingId={meetingId}
-						isScreenShare={centralTile.type === STREAM_TYPE.SCREEN}
-					/>
-				</CentralTile>
+				<Tile
+					userId={centralTile.userId}
+					meetingId={meetingId}
+					isScreenShare={centralTile.type === STREAM_TYPE.SCREEN}
+					fill
+				/>
 			) : (
 				<Text color="gray6" size="large">
 					{waitingParticipants}
 				</Text>
 			),
-		[centralTile, centralTileWidth, meetingId, waitingParticipants]
+		[centralTile, meetingId, waitingParticipants]
 	);
 
 	return (
-		<FaceToFace data-testid="faceToFaceModeView" ref={faceToFaceRef}>
+		<FaceToFace data-testid="faceToFaceModeView">
 			<MyStreamContainer
 				data-testid="myStreamContainer"
 				width="30%"

@@ -16,6 +16,7 @@ const LogoApp = styled.img`
 	width: 9.625rem;
 	height: auto;
 	object-fit: contain;
+	z-index: 39;
 `;
 
 const Logo = ({ top = '1rem', left = '1rem' }: { top?: string; left?: string }): JSX.Element => {
