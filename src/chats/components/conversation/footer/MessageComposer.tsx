@@ -53,6 +53,7 @@ import { MessageType, TextMessage } from '../../../../types/store/ChatsRegistryT
 import { getImageSize, isAttachmentImage } from '../../../../utils/attachmentUtils';
 import { BrowserUtils } from '../../../../utils/BrowserUtils';
 import { canPerformAction } from '../../../../utils/MessageActionsUtils';
+import { endsInsideFence } from '../messageBubbles/markdownLite';
 
 type ConversationMessageComposerProps = {
 	roomId: string;
@@ -382,17 +383,26 @@ const MessageComposer: React.FC<ConversationMessageComposerProps> = ({
 
 	const handleKeyDown = useCallback(
 		(e: KeyboardEvent) => {
+			const input = messageInputRef.current;
+			const isInFence = !!input && endsInsideFence(input.value.slice(0, input.selectionStart));
+			// Shift+Tab still leaves the field
+			if (isInFence && e.key === 'Tab' && !e.shiftKey) {
+				e.preventDefault();
+				input.setRangeText('\t', input.selectionStart, input.selectionEnd, 'end');
+				setTextMessage(input.value);
+			}
 			if (
 				!sendDisabled &&
 				e.key === 'Enter' &&
 				!e.shiftKey &&
+				(!isInFence || e.ctrlKey || e.metaKey) &&
 				(!carbonioLanguage || !IME_LANGUAGES.includes(carbonioLanguage))
 			) {
 				e.preventDefault();
 				sendMessage();
 			}
 		},
-		[sendDisabled, carbonioLanguage, sendMessage]
+		[sendDisabled, carbonioLanguage, sendMessage, setTextMessage]
 	);
 
 	useEffect(() => {

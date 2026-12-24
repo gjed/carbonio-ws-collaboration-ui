@@ -4,7 +4,14 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { buildFence, InlineToken, parseBlocks, parseInline, toPlainText } from './markdownLite';
+import {
+	buildFence,
+	endsInsideFence,
+	InlineToken,
+	parseBlocks,
+	parseInline,
+	toPlainText
+} from './markdownLite';
 
 const textOf = (tokens: InlineToken[]): string =>
 	tokens
@@ -166,6 +173,22 @@ describe('markdownLite', () => {
 
 		test('line endings are normalised', () => {
 			expect(buildFence('', 'a\r\n```\r\nb')).toBe('```\na\n\\```\nb\n```');
+		});
+	});
+
+	describe('endsInsideFence', () => {
+		test.each([
+			['', false],
+			['text', false],
+			['```ts', true],
+			['text\n```\ncode', true],
+			['```\ncode\n```', false],
+			['```\ncode\n```\ntext', false],
+			['```\na\n```\n```js\nb', true],
+			['```npm test```', false],
+			['`code', false]
+		])('%j: %s', (text, expected) => {
+			expect(endsInsideFence(text)).toBe(expected);
 		});
 	});
 });
