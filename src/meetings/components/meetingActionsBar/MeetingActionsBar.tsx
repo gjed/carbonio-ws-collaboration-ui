@@ -31,6 +31,7 @@ import useStore from '../../../store/Store';
 import { RouterContext } from '../../contexts/routerContext';
 import ConnectionQualityIndicator from '../tile/ConnectionQualityIndicator';
 
+// As wide as the view, so its empty parts let the pointer reach the video under them
 const BarContainer = styled(Container)<{ $isVisible: boolean }>`
 	position: absolute;
 	bottom: 0;
@@ -41,12 +42,14 @@ const BarContainer = styled(Container)<{ $isVisible: boolean }>`
 		transform 200ms linear,
 		visibility 0s linear ${({ $isVisible }): string => ($isVisible ? '0s' : '200ms')};
 	z-index: 40;
+	pointer-events: none;
 `;
 
 const ActionsWrapper = styled(Container)`
 	padding: 1rem;
 	border-radius: 0.5rem;
 	gap: 1rem;
+	pointer-events: auto;
 	box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
 `;
 
