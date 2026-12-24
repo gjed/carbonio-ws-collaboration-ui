@@ -92,6 +92,13 @@ export function buildFence(language: string, code: string): string {
 	return [`\`\`\`${language}`, ...lines, '```'].join('\n');
 }
 
+// text is what precedes the caret: true when it opens a fence and does not close it
+export function endsInsideFence(text: string): boolean {
+	return text
+		.split('\n')
+		.reduce((isOpen, line) => (isOpen ? !FENCE_CLOSE.test(line) : FENCE_OPEN.test(line)), false);
+}
+
 function scanQuote(lines: string[], index: number): BlockScan {
 	const { taken, next } = consumeWhile(lines, index, (line) => QUOTE_LINE.test(line));
 	return {
