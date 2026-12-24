@@ -72,6 +72,8 @@ const Chat = ({ roomId, conversationView, setConversationView }: ChatsProps): Re
 
 	const handleOnDragOver = useCallback(
 		(ev: React.DragEvent<HTMLElement>) => {
+			// the events of a dialog reach this handler, but the dialog covers the drop zone
+			if (!ev.currentTarget.contains(ev.target as Node)) return;
 			// Avoid to drop files if user is editing a message
 			const editingMessage = referenceMessage?.actionType === messageActionType.EDIT;
 			if (!editingMessage) {
