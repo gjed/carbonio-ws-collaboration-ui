@@ -58,6 +58,11 @@ describe('MarkdownMessage', () => {
 		expect(screen.getByText('item two')).toBeVisible();
 	});
 
+	test('a link shows the address it opens', () => {
+		setup(<MarkdownMessage text={`[https://other.example.org](${EXAMPLE_URL})`} />);
+		expect(screen.getByText('https://other.example.org')).toHaveAttribute('title', EXAMPLE_URL);
+	});
+
 	test('renders blockquote', () => {
 		setup(<MarkdownMessage text="> a quote" />);
 		const quote = screen.getByText('a quote');

@@ -220,6 +220,7 @@ function renderInline(tokens: InlineToken[]): React.ReactNode {
 					<a
 						key={key}
 						href={token.href}
+						title={token.href}
 						target="_blank"
 						rel="noopener noreferrer"
 						onClick={(e): void => e.stopPropagation()}
