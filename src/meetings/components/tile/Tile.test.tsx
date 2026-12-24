@@ -349,6 +349,24 @@ describe('Tile zoom', () => {
 		expect(getTransform(video)).toContain(expected);
 	});
 
+	test('the trackpad pinch of Safari zooms the tile and not the page', () => {
+		const { tile, video } = setupZoomTile();
+		const gesture = (type: string, scale: number): Event => {
+			const event = Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true }), {
+				scale
+			});
+			fireEvent(tile, event);
+			return event;
+		};
+		expect(gesture('gesturestart', 1).defaultPrevented).toBe(true);
+		expect(gesture('gesturechange', 1.5).defaultPrevented).toBe(true);
+		gesture('gesturechange', 2);
+		expect(getTransform(video)).toContain('scale(2)');
+		gesture('gesturestart', 1);
+		gesture('gesturechange', 1.5);
+		expect(getTransform(video)).toContain('scale(3)');
+	});
+
 	test('the zoom is reset when the tile shows another user', () => {
 		const { rerender, tile, video } = setupZoomTile();
 		fireEvent.doubleClick(tile);
