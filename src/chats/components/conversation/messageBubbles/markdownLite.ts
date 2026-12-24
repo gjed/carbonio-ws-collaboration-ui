@@ -170,22 +170,23 @@ export function parseBlocks(source: string): Block[] {
 	return blocks;
 }
 
-const ESCAPE = /\\([*_~`])/;
-const CODE_SPAN = /`([^`\n]{1,2000})`/;
-const IMAGE = /!\[[^\]\n]{0,500}\]\([^)\n]{0,2000}\)/;
-const LINK = /\[([^\]\n]{1,500})\]\((https?:\/\/[^)\s]{1,2000}|mailto:[^)\s]{1,320})\)/;
-const AUTOLINK = /<(https?:\/\/[^\s>]{1,2000})>/;
-const BARE_URL = /https?:\/\/[^\s<>]{1,2000}/;
-const WWW_URL = /(?<![\w.])www\.[A-Za-z0-9-]{1,63}\.[^\s<>]{2,500}/;
-const EMAIL = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,24}/;
+// the global flag lets parseInline search from a position
+const ESCAPE = /\\([*_~`])/g;
+const CODE_SPAN = /`([^`\n]{1,2000})`/g;
+const IMAGE = /!\[[^\]\n]{0,500}\]\([^)\n]{0,2000}\)/g;
+const LINK = /\[([^\]\n]{1,500})\]\((https?:\/\/[^)\s]{1,2000}|mailto:[^)\s]{1,320})\)/g;
+const AUTOLINK = /<(https?:\/\/[^\s>]{1,2000})>/g;
+const BARE_URL = /https?:\/\/[^\s<>]{1,2000}/g;
+const WWW_URL = /(?<![\w.])www\.[A-Za-z0-9-]{1,63}\.[^\s<>]{2,500}/g;
+const EMAIL = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,24}/g;
 // delimiters must hug their content (no inner leading/trailing space) so
 // literal uses like "2 * 3 * 4" or snake_case identifiers are left alone; an
 // escaped delimiter does not close the emphasis
-const STRONG_ASTERISK = /\*\*(?!\s)([^\n]{1,1000}?)(?<![\s\\])\*\*/;
-const STRONG_UNDERSCORE = /(?<!\w)__(?!\s)([^\n]{1,1000}?)(?<![\s\\])__(?!\w)/;
-const EM_ASTERISK = /\*(?![\s*])((?:\\\*|[^*\n]){1,1000}?)(?<![\s\\])\*/;
-const EM_UNDERSCORE = /(?<!\w)_(?![\s_])((?:\\_|[^_\n]){1,1000}?)(?<![\s\\])_(?!\w)/;
-const DEL = /~~(?!\s)([^\n]{1,1000}?)(?<![\s\\])~~/;
+const STRONG_ASTERISK = /\*\*(?!\s)([^\n]{1,1000}?)(?<![\s\\])\*\*/g;
+const STRONG_UNDERSCORE = /(?<!\w)__(?!\s)([^\n]{1,1000}?)(?<![\s\\])__(?!\w)/g;
+const EM_ASTERISK = /\*(?![\s*])((?:\\\*|[^*\n]){1,1000}?)(?<![\s\\])\*/g;
+const EM_UNDERSCORE = /(?<!\w)_(?![\s_])((?:\\_|[^_\n]){1,1000}?)(?<![\s\\])_(?!\w)/g;
+const DEL = /~~(?!\s)([^\n]{1,1000}?)(?<![\s\\])~~/g;
 
 // bare URLs often end a sentence: trailing punctuation is not part of the link
 function trimBareUrl(url: string): string {
@@ -246,7 +247,7 @@ const RULES: InlineRule[] = [
 			token: {
 				type: 'link',
 				href: match[2],
-				text: match[1].replaceAll(new RegExp(ESCAPE, 'g'), '$1')
+				text: match[1].replaceAll(ESCAPE, '$1')
 			},
 			length: match[0].length
 		})
@@ -287,14 +288,27 @@ const RULES: InlineRule[] = [
 	emphasisRule(DEL, 'del')
 ];
 
-type BestMatch = { index: number; match: RegExpExecArray; rule: InlineRule };
+type BestMatch = { match: RegExpExecArray; rule: InlineRule };
 
-function findEarliestMatch(rest: string): BestMatch | null {
+// matches holds the next match of each rule. A rule searches again only when the
+// position has passed its match: searching after every token takes seconds on a
+// crafted message
+function findEarliestMatch(
+	text: string,
+	position: number,
+	matches: Map<InlineRule, RegExpExecArray | null>
+): BestMatch | null {
 	let best: BestMatch | null = null;
 	RULES.forEach((rule) => {
-		const match = rule.pattern.exec(rest);
-		if (match && (best === null || match.index < best.index)) {
-			best = { index: match.index, match, rule };
+		const { pattern } = rule;
+		let match = matches.get(rule);
+		if (match === undefined || (match && match.index < position)) {
+			pattern.lastIndex = position;
+			match = pattern.exec(text);
+			matches.set(rule, match);
+		}
+		if (match && (best === null || match.index < best.match.index)) {
+			best = { match, rule };
 		}
 	});
 	return best;
@@ -304,25 +318,27 @@ function findEarliestMatch(rest: string): BestMatch | null {
 // delimiters, unsupported markers) falls through as plain text
 export function parseInline(text: string): InlineToken[] {
 	const tokens: InlineToken[] = [];
-	let rest = text;
+	const matches = new Map<InlineRule, RegExpExecArray | null>();
+	let position = 0;
 
-	while (rest.length > 0) {
-		const best = findEarliestMatch(rest);
+	while (position < text.length) {
+		const best = findEarliestMatch(text, position, matches);
 		if (best === null) {
-			tokens.push({ type: 'text', value: rest });
+			tokens.push({ type: 'text', value: text.slice(position) });
 			break;
 		}
 
-		if (best.index > 0) {
-			tokens.push({ type: 'text', value: rest.slice(0, best.index) });
+		const { match, rule } = best;
+		if (match.index > position) {
+			tokens.push({ type: 'text', value: text.slice(position, match.index) });
 		}
-		const result = best.rule.toResult(best.match);
+		const result = rule.toResult(match);
 		tokens.push(
 			'token' in result
 				? result.token
 				: { type: result.emphasis, children: parseInline(result.content) }
 		);
-		rest = rest.slice(best.index + result.length);
+		position = match.index + result.length;
 	}
 
 	return tokens;
