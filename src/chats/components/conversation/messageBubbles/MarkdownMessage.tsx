@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { Block, InlineToken, parseBlocks, parseInline } from './markdownLite';
 
 const MarkdownContainer = styled.div`
+	max-width: 100%;
 	user-select: text;
 	word-break: break-word;
 	line-height: 1.45;
@@ -144,8 +145,10 @@ const StyledPre = styled.pre`
 	font-size: 0.8125rem;
 	line-height: 1.5;
 	color: ${({ theme }): string => theme.palette.gray6.regular};
-	white-space: pre-wrap;
-	word-break: break-word;
+	white-space: pre;
+	word-break: normal;
+	overflow-x: auto;
+	tab-size: 4;
 `;
 
 type CodeBlockProps = {

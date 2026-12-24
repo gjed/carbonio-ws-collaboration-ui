@@ -70,6 +70,14 @@ describe('MarkdownMessage', () => {
 		expect(screen.getByLabelText('Copy code')).toBeInTheDocument();
 	});
 
+	test('long code lines scroll instead of wrapping', () => {
+		setup(<MarkdownMessage text={'```\nconst x = 1;\n```'} />);
+		expect(screen.getByText('const x = 1;').closest('pre')).toHaveStyle({
+			whiteSpace: 'pre',
+			overflowX: 'auto'
+		});
+	});
+
 	test('renders code block without language shows code label', () => {
 		setup(<MarkdownMessage text={'```\nsome code\nhere\n```'} />);
 		expect(screen.getByText('code')).toBeVisible();
