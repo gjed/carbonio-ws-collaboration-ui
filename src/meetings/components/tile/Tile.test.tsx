@@ -5,7 +5,7 @@
  */
 import React from 'react';
 
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, renderHook, screen } from '@testing-library/react';
 import { UserEvent } from '@testing-library/user-event';
 
 import Tile from './Tile';
@@ -294,6 +294,88 @@ describe('Tile fitting', () => {
 	});
 });
 
+describe('Tile zoom', () => {
+	const getTransform = (video: HTMLVideoElement): string => video.style.transform;
+
+	const setupZoomTile = (
+		props: Partial<React.ComponentProps<typeof Tile>> = {}
+	): ReturnType<typeof setup> & { tile: HTMLElement; video: HTMLVideoElement } => {
+		const utils = setup(
+			<Tile userId={user2.id} meetingId={meeting.id} isScreenShare fill {...props} />
+		);
+		const video = utils.container.querySelector('video')!;
+		return { ...utils, tile: screen.getByTestId('tile'), video };
+	};
+
+	test('the buttons change the zoom and its percentage', async () => {
+		const { user, video } = setupZoomTile();
+		await user.click(screen.getByRole('button', { name: 'Zoom in' }));
+		expect(getTransform(video)).toContain('scale(1.25)');
+		expect(screen.getByText('125%')).toBeInTheDocument();
+		await user.click(screen.getByRole('button', { name: 'Zoom out' }));
+		expect(getTransform(video)).toBe('');
+		await user.click(screen.getByRole('button', { name: 'Zoom in' }));
+		await user.click(screen.getByRole('button', { name: 'Reset zoom' }));
+		expect(screen.getByText('100%')).toBeInTheDocument();
+	});
+
+	test('the keyboard changes the zoom, but not together with Ctrl', () => {
+		const { tile, video } = setupZoomTile();
+		expect(tile).toHaveAttribute('tabindex', '0');
+		fireEvent.keyDown(tile, { key: '+', ctrlKey: true });
+		expect(getTransform(video)).toBe('');
+		fireEvent.keyDown(tile, { key: '+' });
+		expect(getTransform(video)).toContain('scale(1.25)');
+		fireEvent.keyDown(tile, { key: '0' });
+		expect(getTransform(video)).toBe('');
+	});
+
+	test('a double click toggles between 1x and 2x', () => {
+		const { tile, video } = setupZoomTile();
+		fireEvent.doubleClick(tile);
+		expect(getTransform(video)).toContain('scale(2)');
+		fireEvent.doubleClick(tile);
+		expect(getTransform(video)).toBe('');
+	});
+
+	test.each([
+		['a shared screen', true, 'scale(4)'],
+		['a camera', false, 'scale(2)']
+	])('%s has its own maximum zoom', (_, isScreenShare, expected) => {
+		const { result } = renderHook(() => useStore());
+		act(() => result.current.changeStreamStatus(meeting.id, user2.id, STREAM_TYPE.VIDEO, true));
+		const { tile, video } = setupZoomTile({ isScreenShare });
+		fireEvent.wheel(tile, { deltaY: -5000 });
+		expect(getTransform(video)).toContain(expected);
+	});
+
+	test('the zoom is reset when the tile shows another user', () => {
+		const { rerender, tile, video } = setupZoomTile();
+		fireEvent.doubleClick(tile);
+		rerender(<Tile userId={user3.id} meetingId={meeting.id} isScreenShare fill />);
+		expect(getTransform(video)).toBe('');
+	});
+
+	test('the zoom is reset when the tile is unpinned, not when it is pinned', () => {
+		useStore.getState().meetingConnection(meeting.id);
+		const { tile, video } = setupZoomTile();
+		fireEvent.doubleClick(tile);
+		act(() => useStore.getState().setPinnedTile({ userId: user2.id, type: STREAM_TYPE.SCREEN }));
+		expect(getTransform(video)).toContain('scale(2)');
+		act(() => useStore.getState().setPinnedTile(undefined));
+		expect(getTransform(video)).toBe('');
+	});
+
+	test('a tile which does not fill its container has no zoom', () => {
+		const { tile, video } = setupZoomTile({ fill: false });
+		fireEvent.wheel(tile, { deltaY: -500 });
+		fireEvent.doubleClick(tile);
+		expect(getTransform(video)).toBe('');
+		expect(tile).not.toHaveAttribute('tabindex');
+		expect(screen.queryByTestId('zoom_controls')).not.toBeInTheDocument();
+	});
+});
+
 describe('Tile actions', () => {
 	test('mute for all appears and works if I am a moderator', async () => {
 		const store = useStore.getState();
@@ -429,6 +511,29 @@ describe('Tile — downlink tile ceiling', () => {
 		rerender(<GridWithPip />);
 		fireResize();
 		expect(ceilings()).toEqual({ 'userA-video': 2 });
+	});
+
+	test('a zoomed tile asks for the top tier until the zoom is reset', () => {
+		useStore.setState({
+			meetings: {
+				[M]: { id: M, participants: { userA: { userId: 'userA', videoStreamOn: true } } }
+			}
+		} as unknown as RootStore);
+		setup(
+			<div data-height="300">
+				<Tile userId="userA" meetingId={M} fill />
+			</div>
+		);
+		fireResize();
+		expect(ceilings()).toEqual({ 'userA-video': 1 });
+
+		fireEvent.doubleClick(screen.getByTestId('tile'));
+		fireResize();
+		expect(ceilings()).toEqual({ 'userA-video': 2 });
+
+		fireEvent.doubleClick(screen.getByTestId('tile'));
+		fireResize();
+		expect(ceilings()).toEqual({ 'userA-video': 1 });
 	});
 
 	test('a tile switching to another user publishes the new user ceiling even at the same size', () => {
