@@ -156,8 +156,7 @@ describe('Tile test - enter meeting modal', () => {
 	});
 	test('user tile - user is Talking', () => {
 		setupActiveMeeting();
-		const tile = screen.getByTestId('tile');
-		expect(tile).toHaveStyle('outline: 0.125rem solid #8bc34a;');
+		expect(screen.getByTestId('tile_outline')).toHaveStyle('outline: 0.125rem solid #8bc34a;');
 	});
 });
 
@@ -236,11 +235,27 @@ describe('Tile test - on meeting', () => {
 			useStore.getState().setUserWithHandRaised(user1.id, true);
 		});
 
-		const tile = screen.getByTestId('tile');
-		expect(tile).toHaveStyle('outline: 0.125rem solid #ffc107;');
+		expect(screen.getByTestId('tile_outline')).toHaveStyle('outline: 0.125rem solid #ffc107;');
 
 		const hand = await screen.findByTestId('icon: Hand');
 		expect(hand).toBeInTheDocument();
+	});
+});
+
+describe('Tile size', () => {
+	test('a tile is a 16:9 box with rounded corners by default', () => {
+		setup(<Tile userId={user2.id} meetingId={meeting.id} />);
+		expect(screen.getByTestId('tile')).toHaveStyle({
+			'aspect-ratio': '16/9',
+			'border-radius': '0.5rem'
+		});
+	});
+
+	test('a tile with fill takes its whole container, without fixed ratio nor rounded corners', () => {
+		setup(<Tile userId={user2.id} meetingId={meeting.id} fill />);
+		const tile = screen.getByTestId('tile');
+		expect(tile).toHaveStyle({ height: '100%', 'border-radius': '0' });
+		expect(tile).not.toHaveStyle({ 'aspect-ratio': '16/9' });
 	});
 });
 

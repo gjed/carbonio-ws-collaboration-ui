@@ -20,7 +20,6 @@ import GuestUserLabel from '../GuestUserLabel';
 
 const InfoContainer = styled(Container)`
 	height: 100%;
-	aspect-ratio: 16/9;
 	position: absolute;
 	z-index: ${Z_INDEX_RANK.TILE_INFO};
 `;
