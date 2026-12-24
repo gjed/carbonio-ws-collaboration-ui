@@ -130,6 +130,9 @@ const CodeSnippetModal: FC<CodeSnippetModalProps> = ({ snippet, onClose, onSend,
 			onConfirm={handleConfirm}
 			// the events of a portal reach the message that opened the dialog
 			onClick={(e): void => e.stopPropagation()}
+			// without these the browser leaves the page to open a dropped file
+			onDragOver={(e): void => e.preventDefault()}
+			onDrop={(e): void => e.preventDefault()}
 		>
 			<Container gap="0.5rem" crossAlignment="flex-start">
 				{!readOnly && (

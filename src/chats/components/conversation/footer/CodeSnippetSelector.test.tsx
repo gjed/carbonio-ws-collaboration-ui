@@ -6,7 +6,7 @@
 
 import React from 'react';
 
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, createEvent, fireEvent, screen, waitFor } from '@testing-library/react';
 import { UserEvent } from '@testing-library/user-event';
 
 import { createCodeEditor } from './codeEditor';
@@ -25,6 +25,7 @@ import { setup } from '../../../../tests/test-utils';
 import { messageActionType } from '../../../../types/store/ActiveConversationTypes';
 import { UserType } from '../../../../types/store/UserTypes';
 import { BrowserUtils } from '../../../../utils/BrowserUtils';
+import Chat from '../Chat';
 
 // Monaco needs a real browser
 vi.mock('./codeEditor', () => ({ createCodeEditor: vi.fn() }));
@@ -161,6 +162,26 @@ describe('CodeSnippetSelector', () => {
 		expect(screen.queryByTestId(insertCodeIcon)).not.toBeInTheDocument();
 		act(() => store.removeFilesToAttach(room.id, file.fileId));
 		expect(screen.getByTestId(insertCodeIcon)).toBeInTheDocument();
+	});
+
+	test('a file dragged over the dialog does not reach the chat behind it', async () => {
+		const { user } = setup(<Chat roomId={room.id} />);
+		await openDialog(user);
+		const codeEditor = screen.getByTestId('codeEditor');
+		const dataTransfer = { files: [new File(['a'], 'a.txt')] };
+		const dragOver = createEvent.dragOver(codeEditor, { dataTransfer });
+		const drop = createEvent.drop(codeEditor, { dataTransfer });
+		fireEvent(codeEditor, dragOver);
+		fireEvent(codeEditor, drop);
+
+		expect(screen.queryByTestId('dropZoneView')).not.toBeInTheDocument();
+		// otherwise the browser leaves the page to open the file
+		expect(dragOver.defaultPrevented).toBe(true);
+		expect(drop.defaultPrevented).toBe(true);
+		expect(useStore.getState().activeConversations[room.id]?.filesToAttach).toBeUndefined();
+
+		fireEvent.dragOver(screen.getByRole('textbox'), { dataTransfer });
+		expect(screen.getByTestId('dropZoneView')).toBeInTheDocument();
 	});
 
 	test('says when the editor cannot be loaded', async () => {
