@@ -10,7 +10,10 @@ import styled from '@emotion/styled';
 import { Icon, Tooltip } from '@zextras/carbonio-design-system';
 import { useTranslation } from 'react-i18next';
 
+import { CodeColors, DARK_CODE_COLORS, LIGHT_CODE_COLORS, tokenStyles } from './codeColors';
+import HighlightedCode from './HighlightedCode';
 import { Block, InlineToken, parseBlocks, parseInline } from './markdownLite';
+import useDarkReader from '../../../../hooks/useDarkReader';
 
 const MarkdownContainer = styled.div`
 	max-width: 100%;
@@ -82,22 +85,24 @@ const MarkdownContainer = styled.div`
 	}
 `;
 
-const CodeBlockWrapper = styled.div`
+const CodeBlockWrapper = styled.div<{ $colors: CodeColors }>`
 	position: relative;
 	margin: 0.375rem 0;
 	border-radius: 0.375rem;
 	overflow: hidden;
-	background: ${({ theme }): string => theme.palette.gray0.regular};
+	background: ${({ $colors }): string => $colors.background};
+	color: ${({ $colors }): string => $colors.text};
+	${({ $colors }): string => tokenStyles($colors)}
 `;
 
-const CodeHeader = styled.div`
+const CodeHeader = styled.div<{ $colors: CodeColors }>`
 	display: flex;
 	align-items: center;
-	border-bottom: 1px solid ${({ theme }): string => theme.palette.gray1.regular};
+	border-bottom: 1px solid ${({ $colors }): string => $colors.border};
 	padding: 0.25rem 0.75rem;
 	font-family: 'Roboto Mono', 'Courier New', monospace;
 	font-size: 0.75rem;
-	color: ${({ theme }): string => theme.palette.gray4.regular};
+	color: ${({ $colors }): string => $colors.muted};
 `;
 
 const CopyControl = styled.div`
@@ -108,10 +113,10 @@ const CopyControl = styled.div`
 	align-items: center;
 `;
 
-const CopyButton = styled.button`
+const CopyButton = styled.button<{ $colors: CodeColors }>`
 	opacity: 0;
 	transition: opacity 150ms ease;
-	background: ${({ theme }): string => theme.palette.gray0.regular};
+	background: ${({ $colors }): string => $colors.background};
 	border: none;
 	cursor: pointer;
 	display: flex;
@@ -120,7 +125,7 @@ const CopyButton = styled.button`
 	border-radius: 0.25rem;
 
 	&:hover {
-		background: ${({ theme }): string => theme.palette.gray1.regular};
+		background: ${({ $colors }): string => $colors.border};
 	}
 
 	${CodeBlockWrapper}:hover &,
@@ -129,11 +134,11 @@ const CopyButton = styled.button`
 	}
 `;
 
-const CopiedLabel = styled.span`
+const CopiedLabel = styled.span<{ $colors: CodeColors }>`
 	font-family: 'Roboto Mono', 'Courier New', monospace;
 	font-size: 0.75rem;
-	color: ${({ theme }): string => theme.palette.success.regular};
-	background: ${({ theme }): string => theme.palette.gray0.regular};
+	color: ${({ $colors }): string => $colors.addition};
+	background: ${({ $colors }): string => $colors.background};
 	padding: 0.25rem 0.375rem;
 	border-radius: 0.25rem;
 `;
@@ -144,7 +149,6 @@ const StyledPre = styled.pre`
 	font-family: 'Roboto Mono', 'Courier New', monospace;
 	font-size: 0.8125rem;
 	line-height: 1.5;
-	color: ${({ theme }): string => theme.palette.gray6.regular};
 	white-space: pre;
 	word-break: normal;
 	overflow-x: auto;
@@ -161,6 +165,9 @@ const CodeBlock: FC<CodeBlockProps> = ({ language, info, code }) => {
 	const [t] = useTranslation();
 	const copyCodeLabel = t('action.copyCode', 'Copy code');
 	const codeCopiedLabel = t('feedback.codeCopied', 'Copied!');
+
+	const { darkReaderStatus } = useDarkReader();
+	const colors = darkReaderStatus ? DARK_CODE_COLORS : LIGHT_CODE_COLORS;
 
 	const [copied, setCopied] = useState(false);
 	const resetTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -183,20 +190,25 @@ const CodeBlock: FC<CodeBlockProps> = ({ language, info, code }) => {
 	);
 
 	return (
-		<CodeBlockWrapper>
-			<CodeHeader>
+		<CodeBlockWrapper $colors={colors}>
+			<CodeHeader $colors={colors}>
 				<span>{[language || 'code', info].filter(Boolean).join(' ')}</span>
 			</CodeHeader>
 			<StyledPre>
-				<code>{code}</code>
+				<HighlightedCode language={language} code={code} />
 			</StyledPre>
 			<CopyControl>
 				{copied ? (
-					<CopiedLabel>{codeCopiedLabel}</CopiedLabel>
+					<CopiedLabel $colors={colors}>{codeCopiedLabel}</CopiedLabel>
 				) : (
 					<Tooltip label={copyCodeLabel}>
-						<CopyButton onClick={handleCopy} type="button" aria-label={copyCodeLabel}>
-							<Icon icon="Copy" size="small" color="gray4" />
+						<CopyButton
+							$colors={colors}
+							onClick={handleCopy}
+							type="button"
+							aria-label={copyCodeLabel}
+						>
+							<Icon icon="Copy" size="small" color={colors.muted} />
 						</CopyButton>
 					</Tooltip>
 				)}
