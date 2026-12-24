@@ -35,6 +35,9 @@ const PAN_KEYS: Record<string, Point> = {
 	ArrowDown: { x: 0, y: -PAN_STEP }
 };
 
+// The events of the trackpad pinch in Safari, which does not send Ctrl+wheel
+type GestureEvent = MouseEvent & { scale: number };
+
 type UseZoomPanProps = {
 	tileRef: RefObject<HTMLDivElement>;
 	videoRef: RefObject<HTMLVideoElement>;
@@ -112,6 +115,7 @@ const useZoomPan = ({
 		if (!tile || !enabled) return undefined;
 
 		const pointers = new Map<number, Point>();
+		let gestureScale = 1;
 
 		const getPoint = (event: MouseEvent): Point => {
 			const rect = tile.getBoundingClientRect();
@@ -128,6 +132,20 @@ const useZoomPan = ({
 					? event.deltaY * WHEEL_LINE_HEIGHT
 					: event.deltaY;
 			zoomBy(Math.exp(-delta * (event.ctrlKey ? PINCH_SPEED : WHEEL_SPEED)), getPoint(event));
+		};
+
+		const handleGestureStart = (event: Event): void => {
+			event.preventDefault();
+			gestureScale = 1;
+		};
+
+		const handleGestureChange = (event: Event): void => {
+			event.preventDefault();
+			// The scale is relative to the start of the gesture
+			const { scale } = event as GestureEvent;
+			// On a touch screen the fingers are also pointers, which already zoom
+			if (!pointers.size) zoomBy(scale / gestureScale, getPoint(event as GestureEvent));
+			gestureScale = scale;
 		};
 
 		const handlePointerDown = (event: PointerEvent): void => {
@@ -184,6 +202,8 @@ const useZoomPan = ({
 		};
 
 		tile.addEventListener('wheel', handleWheel, { passive: false });
+		tile.addEventListener('gesturestart', handleGestureStart);
+		tile.addEventListener('gesturechange', handleGestureChange);
 		tile.addEventListener('pointerdown', handlePointerDown);
 		tile.addEventListener('pointermove', handlePointerMove);
 		tile.addEventListener('pointerup', handlePointerEnd);
@@ -193,6 +213,8 @@ const useZoomPan = ({
 
 		return (): void => {
 			tile.removeEventListener('wheel', handleWheel);
+			tile.removeEventListener('gesturestart', handleGestureStart);
+			tile.removeEventListener('gesturechange', handleGestureChange);
 			tile.removeEventListener('pointerdown', handlePointerDown);
 			tile.removeEventListener('pointermove', handlePointerMove);
 			tile.removeEventListener('pointerup', handlePointerEnd);
