@@ -46,6 +46,8 @@ export default class ScreenOutConnection implements IScreenOutConnection {
 	private updateLocalStreamTrack(mediaStreamTrack: MediaStream): Promise<MediaStreamTrack> {
 		return new Promise((resolve) => {
 			const videoTrack: MediaStreamTrack = mediaStreamTrack.getVideoTracks()[0];
+			// Lose frame rate before resolution, so the text stays readable when the viewers zoom
+			videoTrack.contentHint = 'detail';
 			if (this.peerConn) {
 				if (this.rtpSender == null) {
 					this.rtpSender = this.peerConn.addTrack(
