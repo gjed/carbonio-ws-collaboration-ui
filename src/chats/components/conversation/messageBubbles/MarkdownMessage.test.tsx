@@ -6,12 +6,17 @@
 
 import React from 'react';
 
-import { act, screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 
 import { DARK_CODE_COLORS, LIGHT_CODE_COLORS } from './codeColors';
 import MarkdownMessage from './MarkdownMessage';
 import { mockDarkReaderIsEnabled } from '../../../../../__mocks__/darkreader';
 import { setup } from '../../../../tests/test-utils';
+import { BrowserUtils } from '../../../../utils/BrowserUtils';
+import { createCodeEditor } from '../footer/codeEditor';
+
+// Monaco needs a real browser
+vi.mock('../footer/codeEditor', () => ({ createCodeEditor: vi.fn() }));
 
 const EXAMPLE_URL = 'https://example.com';
 
@@ -279,5 +284,36 @@ describe('MarkdownMessage', () => {
 	test('code block has copy button', () => {
 		setup(<MarkdownMessage text={'```\nhello\nworld\n```'} />);
 		expect(screen.getByLabelText('Copy code')).toBeInTheDocument();
+	});
+
+	test('a code block opens in a read-only editor', async () => {
+		const editor = { setLanguage: vi.fn(), setDarkTheme: vi.fn(), dispose: vi.fn() };
+		vi.mocked(createCodeEditor).mockReturnValue(editor);
+		const onParentClick = vi.fn();
+		const { user } = setup(
+			// eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+			<div onClick={onParentClick}>
+				<MarkdownMessage text={'```py\nprint(1)\n```'} />
+			</div>
+		);
+		await user.click(screen.getByLabelText('Open'));
+		await waitFor(() => expect(createCodeEditor).toHaveBeenCalled());
+		expect(vi.mocked(createCodeEditor).mock.lastCall?.[1]).toMatchObject({
+			code: 'print(1)',
+			readOnly: true
+		});
+		expect(editor.setLanguage).toHaveBeenLastCalledWith('py');
+		expect(screen.queryByRole('button', { name: /^send$/i })).not.toBeInTheDocument();
+
+		await user.click(screen.getByTestId('codeEditor'));
+		await user.click(screen.getByTestId('icon: Close'));
+		expect(editor.dispose).toHaveBeenCalledTimes(1);
+		expect(onParentClick).not.toHaveBeenCalled();
+	});
+
+	test('a code block has no open button on a mobile browser', () => {
+		vi.spyOn(BrowserUtils, 'isMobile').mockReturnValue(true);
+		setup(<MarkdownMessage text={'```\na\n```'} />);
+		expect(screen.queryByLabelText('Open')).not.toBeInTheDocument();
 	});
 });

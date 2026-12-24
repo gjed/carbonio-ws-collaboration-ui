@@ -14,6 +14,8 @@ import { CodeColors, DARK_CODE_COLORS, LIGHT_CODE_COLORS, tokenStyles } from './
 import HighlightedCode from './HighlightedCode';
 import { Block, InlineToken, parseBlocks, parseInline } from './markdownLite';
 import useDarkReader from '../../../../hooks/useDarkReader';
+import { BrowserUtils } from '../../../../utils/BrowserUtils';
+import LazyCodeSnippetModal from '../footer/LazyCodeSnippetModal';
 
 const MarkdownContainer = styled.div`
 	max-width: 100%;
@@ -105,7 +107,7 @@ const CodeHeader = styled.div<{ $colors: CodeColors }>`
 	color: ${({ $colors }): string => $colors.muted};
 `;
 
-const CopyControl = styled.div`
+const CodeActions = styled.div`
 	position: absolute;
 	bottom: 0.375rem;
 	right: 0.5rem;
@@ -113,7 +115,7 @@ const CopyControl = styled.div`
 	align-items: center;
 `;
 
-const CopyButton = styled.button<{ $colors: CodeColors }>`
+const CodeButton = styled.button<{ $colors: CodeColors }>`
 	opacity: 0;
 	transition: opacity 150ms ease;
 	background: ${({ $colors }): string => $colors.background};
@@ -166,6 +168,11 @@ const CodeBlock: FC<CodeBlockProps> = ({ language, info, code }) => {
 	const copyCodeLabel = t('action.copyCode', 'Copy code');
 	const codeCopiedLabel = t('feedback.codeCopied', 'Copied!');
 
+	const openCodeLabel = t('action.openCode', 'Open');
+
+	const [isOpen, setIsOpen] = useState(false);
+	const snippet = useMemo(() => ({ language, code }), [language, code]);
+
 	const { darkReaderStatus } = useDarkReader();
 	const colors = darkReaderStatus ? DARK_CODE_COLORS : LIGHT_CODE_COLORS;
 
@@ -189,6 +196,11 @@ const CodeBlock: FC<CodeBlockProps> = ({ language, info, code }) => {
 		[code]
 	);
 
+	const handleOpen = useCallback((e: React.MouseEvent<HTMLButtonElement>): void => {
+		e.stopPropagation();
+		setIsOpen(true);
+	}, []);
+
 	return (
 		<CodeBlockWrapper $colors={colors}>
 			<CodeHeader $colors={colors}>
@@ -197,22 +209,36 @@ const CodeBlock: FC<CodeBlockProps> = ({ language, info, code }) => {
 			<StyledPre>
 				<HighlightedCode language={language} code={code} />
 			</StyledPre>
-			<CopyControl>
+			<CodeActions>
+				{/* Monaco does not support mobile browsers */}
+				{!BrowserUtils.isMobile() && (
+					<Tooltip label={openCodeLabel}>
+						<CodeButton
+							$colors={colors}
+							onClick={handleOpen}
+							type="button"
+							aria-label={openCodeLabel}
+						>
+							<Icon icon="ExpandOutline" size="small" color={colors.muted} />
+						</CodeButton>
+					</Tooltip>
+				)}
 				{copied ? (
 					<CopiedLabel $colors={colors}>{codeCopiedLabel}</CopiedLabel>
 				) : (
 					<Tooltip label={copyCodeLabel}>
-						<CopyButton
+						<CodeButton
 							$colors={colors}
 							onClick={handleCopy}
 							type="button"
 							aria-label={copyCodeLabel}
 						>
 							<Icon icon="Copy" size="small" color={colors.muted} />
-						</CopyButton>
+						</CodeButton>
 					</Tooltip>
 				)}
-			</CopyControl>
+			</CodeActions>
+			{isOpen && <LazyCodeSnippetModal snippet={snippet} onClose={(): void => setIsOpen(false)} />}
 		</CodeBlockWrapper>
 	);
 };
