@@ -33,6 +33,11 @@ const QUOTE_LINE = /^> ?/;
 const UL_ITEM = /^[-*] /;
 const OL_ITEM = /^(\d{1,9})\. /;
 
+// a code line that would close the block is written with a backslash in front of
+// its backticks
+const FENCE_CLOSE_IN_CODE = /^( {0,3})(\\*```\s*)$/;
+const ESCAPED_FENCE_CLOSE = /^( {0,3})\\(\\*```\s*)$/;
+
 type BlockScan = { block: Block; next: number };
 
 function consumeWhile(
@@ -70,10 +75,21 @@ function scanFence(lines: string[], index: number): BlockScan | null {
 			type: 'codeBlock',
 			language,
 			...(info?.trim() && { info: info.trim() }),
-			code: taken.map((line) => line.replace(indentationPattern, '')).join('\n')
+			code: taken
+				.map((line) => line.replace(indentationPattern, '').replace(ESCAPED_FENCE_CLOSE, '$1$2'))
+				.join('\n')
 		},
 		next: next + 1
 	};
+}
+
+// the inverse of scanFence: parsing the result gives back the same code
+export function buildFence(language: string, code: string): string {
+	const lines = code
+		.replaceAll(/\r\n?/g, '\n')
+		.split('\n')
+		.map((line) => line.replace(FENCE_CLOSE_IN_CODE, '$1\\$2'));
+	return [`\`\`\`${language}`, ...lines, '```'].join('\n');
 }
 
 function scanQuote(lines: string[], index: number): BlockScan {
