@@ -50,11 +50,14 @@ const usePinnedTile = (
 			setPinnedTile({ userId, type: isScreenShare ? STREAM_TYPE.SCREEN : STREAM_TYPE.VIDEO });
 			return;
 		}
-		// An automatic pin gives the stage back and remembers the view to restore after the last share
+		// A camera leaves its place to the shared screens, a screen only to the stage. The automatic pin
+		// also remembers the view to restore after the last share.
 		const store = useStore.getState();
-		const returnsToStage = getNumberOfScreens(store, meetingId) > 1 && !BrowserUtils.isMobile();
+		const minimumScreens = isScreenShare ? 2 : 1;
+		const returnsToScreens =
+			getNumberOfScreens(store, meetingId) >= minimumScreens && !BrowserUtils.isMobile();
 		setPinnedTile(
-			returnsToStage ? getAutomaticPin(getMeetingParticipants(store, meetingId)) : undefined
+			returnsToScreens ? getAutomaticPin(getMeetingParticipants(store, meetingId)) : undefined
 		);
 	}, [isPinned, isScreenShare, meetingId, setPinnedTile, userId]);
 
