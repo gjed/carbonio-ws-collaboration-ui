@@ -34,8 +34,11 @@ const CustomContainer = styled(Container)`
 	position: relative;
 `;
 
-const CinemaContainer = styled(Container)`
+// The open strip lies over the main area, so the stage has to end before it: same width as CarouselContainer
+const CinemaContainer = styled(Container)<{ $hasStripSpace: boolean }>`
 	min-width: 18.75rem;
+	${({ $hasStripSpace }): string | false =>
+		$hasStripSpace && 'padding-right: clamp(10.375rem, 35%, 18.75rem);'}
 `;
 
 const CarouselContainer = styled(Container)<{ $isVisible: boolean }>`
@@ -115,7 +118,11 @@ const CinemaMode = ({ children }: MeetingViewProps): ReactElement => {
 			<CustomContainer>
 				{!(carouselIsVisible && isChromeVisible) && <WhoIsSpeaking visibleTiles={mainTiles} />}
 				<WhoIsSpeaking visibleTiles={concat(stripTiles, mainTiles)} />
-				<CinemaContainer data-testid="cinemaModeView" ref={cinemaContainerRef}>
+				<CinemaContainer
+					data-testid="cinemaModeView"
+					ref={cinemaContainerRef}
+					$hasStripSpace={hasStage && !!carouselIsVisible}
+				>
 					{stage ? (
 						<ScreensStage meetingId={meetingId!} {...stage} />
 					) : (

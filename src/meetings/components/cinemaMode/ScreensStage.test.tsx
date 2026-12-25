@@ -132,6 +132,25 @@ describe('Stage of the shared screens', () => {
 		);
 	});
 
+	test('The stage leaves room for the strip only while it is open', async () => {
+		await setupMeeting();
+		await share(1);
+		// jsdom doesn't parse clamp(), so the rule is only in the text of the style tags
+		const hasStripSpace = (): boolean =>
+			Array.from(document.querySelectorAll('style')).some(
+				({ textContent }) =>
+					textContent?.includes('padding-right:clamp(10.375rem, 35%, 18.75rem)') &&
+					Array.from(screen.getByTestId('cinemaModeView').classList).some((className) =>
+						textContent.includes(`.${className}{`)
+					)
+			);
+		expect(hasStripSpace()).toBe(false);
+		await share(2);
+		expect(hasStripSpace()).toBe(true);
+		await update((store) => store.setIsCarouseVisible(false));
+		expect(hasStripSpace()).toBe(false);
+	});
+
 	test('One click pins a tile of the stage and a new share does not replace it', async () => {
 		const { user } = await setupMeeting();
 		await share(1);
