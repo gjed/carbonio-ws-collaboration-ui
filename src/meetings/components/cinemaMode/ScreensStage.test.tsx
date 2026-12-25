@@ -217,6 +217,39 @@ describe('Stage of the shared screens', () => {
 		}
 	);
 
+	test.each([MeetingViewType.GRID, MeetingViewType.CINEMA])(
+		'Unpinning a camera shows the only shared screen when the view before the pin was %s',
+		async (view) => {
+			const { user } = await setupMeeting();
+			await update((store) => store.setMeetingViewSelected(view));
+			await update((store) => store.setPinnedTile({ userId: userId(3), type: STREAM_TYPE.VIDEO }));
+			await share(1);
+			expect(getMain()).toEqual(['user3']);
+			await clickPin(user, 'cinemaModeView', 0);
+			expect(getMain()).toEqual(['user1']);
+			expect(useStore.getState().activeMeeting?.pinnedTile).toMatchObject({
+				userId: 'user1',
+				type: STREAM_TYPE.SCREEN,
+				isAutomatic: true
+			});
+			await share(1, false);
+			expect(getView()).toBe(view);
+		}
+	);
+
+	test.each([MeetingViewType.GRID, MeetingViewType.CINEMA])(
+		'Unpinning the only shared screen releases it when the view before the pin was %s',
+		async (view) => {
+			const { user } = await setupMeeting();
+			await update((store) => store.setMeetingViewSelected(view));
+			await share(1);
+			expect(getMain()).toEqual(['user1']);
+			await clickPin(user, 'cinemaModeView', 0);
+			expect(useStore.getState().activeMeeting?.pinnedTile).toBeUndefined();
+			expect(getView()).toBe(view);
+		}
+	);
+
 	test('The first share switches the grid to cinema and the end of the last one returns to it', async () => {
 		await setupMeeting();
 		expect(getView()).toBe(MeetingViewType.GRID);
