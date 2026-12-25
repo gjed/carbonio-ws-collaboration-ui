@@ -48,9 +48,11 @@ type TilesBarProps = {
 	carouselTiles: TileData[];
 	// The tiles visible outside the strip
 	mainTiles: TileData[];
+	// The tiles outside the strip which need their stream
+	subscribedTiles: TileData[];
 };
 
-const TilesBar = ({ carouselTiles, mainTiles }: TilesBarProps): ReactElement => {
+const TilesBar = ({ carouselTiles, mainTiles, subscribedTiles }: TilesBarProps): ReactElement => {
 	const { meetingId } = useContext(RouterContext);
 
 	const [t] = useTranslation();
@@ -102,13 +104,13 @@ const TilesBar = ({ carouselTiles, mainTiles }: TilesBarProps): ReactElement => 
 	const isMeasured = dimensions.width > 0;
 	useEffect(() => {
 		if (isMeasured) {
-			const subscriptions = map(concat(tilesDataToRender, mainTiles), (value) => ({
+			const subscriptions = map(concat(tilesDataToRender, subscribedTiles), (value) => ({
 				userId: value.userId,
 				type: value.type
 			}));
 			setUpdateSubscription(meetingId!, subscriptions);
 		}
-	}, [isMeasured, tilesDataToRender, mainTiles, meetingId, setUpdateSubscription]);
+	}, [isMeasured, tilesDataToRender, subscribedTiles, meetingId, setUpdateSubscription]);
 
 	return (
 		<TilesBarContainer mainAlignment="space-between">
