@@ -8,12 +8,13 @@ import React, { ReactElement, useCallback, useEffect, useContext, useMemo, useRe
 
 import styled from '@emotion/styled';
 import { Button, Container, Tooltip } from '@zextras/carbonio-design-system';
-import { compact, concat, filter, map } from 'lodash';
+import { compact, concat, filter, map, unionBy } from 'lodash';
 import { useTranslation } from 'react-i18next';
 
 import ScreensStage from './ScreensStage';
 import TilesBar from './TilesBar';
 import { IDLE_CHROME_ATTRIBUTE, useIsChromeVisible } from '../../../hooks/useIdleChrome';
+import usePiPWindow from '../../../hooks/usePipWindow';
 import useScreensStage from '../../../hooks/useScreensStage';
 import useTilesOrder from '../../../hooks/useTilesOrder';
 import { getMeetingCarouselVisibility } from '../../../store/selectors/ActiveMeetingSelectors';
@@ -88,6 +89,15 @@ const CinemaMode = ({ children }: MeetingViewProps): ReactElement => {
 		() => stageScreens ?? compact([centralTile]),
 		[centralTile, stageScreens]
 	);
+	// The picture-in-picture window shows the central tile, which can be on another page of the stage
+	const { pipWindow } = usePiPWindow();
+	const subscribedTiles = useMemo(
+		() =>
+			pipWindow
+				? unionBy(mainTiles, compact([centralTile]), ({ userId, type }) => `${userId}-${type}`)
+				: mainTiles,
+		[centralTile, mainTiles, pipWindow]
+	);
 	const hasStage = !!stage;
 	const stripTiles = useMemo(
 		() =>
@@ -108,10 +118,10 @@ const CinemaMode = ({ children }: MeetingViewProps): ReactElement => {
 		if (!carouselIsVisible) {
 			setUpdateSubscription(
 				meetingId!,
-				map(mainTiles, ({ userId, type }) => ({ userId, type }))
+				map(subscribedTiles, ({ userId, type }) => ({ userId, type }))
 			);
 		}
-	}, [carouselIsVisible, mainTiles, meetingId, setUpdateSubscription]);
+	}, [carouselIsVisible, meetingId, setUpdateSubscription, subscribedTiles]);
 
 	return (
 		<MainContainer orientation="horizontal">
@@ -158,7 +168,13 @@ const CinemaMode = ({ children }: MeetingViewProps): ReactElement => {
 						/>
 					</Tooltip>
 				</ChangeSidebarStatusButton>
-				{carouselIsVisible && <TilesBar carouselTiles={stripTiles} mainTiles={mainTiles} />}
+				{carouselIsVisible && (
+					<TilesBar
+						carouselTiles={stripTiles}
+						mainTiles={mainTiles}
+						subscribedTiles={subscribedTiles}
+					/>
+				)}
 			</CarouselContainer>
 		</MainContainer>
 	);

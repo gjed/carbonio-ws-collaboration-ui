@@ -10,6 +10,7 @@ import { UserEvent } from '@testing-library/user-event';
 import { last, map } from 'lodash';
 
 import * as useContainerDimensionsModule from '../../../hooks/useContainerDimensions';
+import * as usePipWindowModule from '../../../hooks/usePipWindow';
 import useStore from '../../../store/Store';
 import {
 	createMockMeeting,
@@ -324,4 +325,26 @@ describe('Subscriptions of the stage', () => {
 		expect(getStage()).not.toContain('user0');
 		expect(getLastSubscriptions(STREAM_TYPE.SCREEN)).toEqual(getStage());
 	});
+
+	test.each([true, false])(
+		'They hold the pinned screen of another page only while picture-in-picture is open, strip open: %s',
+		async (isStripOpen) => {
+			vi.spyOn(useContainerDimensionsModule, 'default').mockReturnValue({
+				width: 600,
+				height: 300
+			});
+			const usePipWindow = vi.spyOn(usePipWindowModule, 'default');
+			const pip = { isSupported: true, requestPipWindow: vi.fn(), closePipWindow: vi.fn() };
+			usePipWindow.mockReturnValue({ ...pip, pipWindow: null });
+			await setupMeeting(8, [0, 1, 2, 3, 4, 5]);
+			await update((store) => store.setIsCarouseVisible(isStripOpen));
+			await share(6);
+			expect(getLastSubscriptions(STREAM_TYPE.SCREEN)).not.toContain('user6');
+
+			usePipWindow.mockReturnValue({ ...pip, pipWindow: window });
+			await update((store) => store.setTalkingUser(userId(7), true));
+			expect(getStage()).not.toContain('user6');
+			expect(getLastSubscriptions(STREAM_TYPE.SCREEN)).toEqual([...getStage(), 'user6']);
+		}
+	);
 });
