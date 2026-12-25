@@ -4,19 +4,21 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import React, { ReactElement, useCallback, useEffect, useContext } from 'react';
+import React, { ReactElement, useCallback, useEffect, useContext, useMemo, useRef } from 'react';
 
 import styled from '@emotion/styled';
 import { Button, Container, Tooltip } from '@zextras/carbonio-design-system';
-import { concat } from 'lodash';
+import { compact, concat, filter, map } from 'lodash';
 import { useTranslation } from 'react-i18next';
 
+import ScreensStage from './ScreensStage';
 import TilesBar from './TilesBar';
 import { IDLE_CHROME_ATTRIBUTE, useIsChromeVisible } from '../../../hooks/useIdleChrome';
+import useScreensStage from '../../../hooks/useScreensStage';
 import useTilesOrder from '../../../hooks/useTilesOrder';
 import { getMeetingCarouselVisibility } from '../../../store/selectors/ActiveMeetingSelectors';
 import useStore from '../../../store/Store';
-import { STREAM_TYPE, Subscription } from '../../../types/store/ActiveMeetingTypes';
+import { STREAM_TYPE } from '../../../types/store/ActiveMeetingTypes';
 import { fadeWhenIdle } from '../../../utils/styleUtils';
 import { RouterContext } from '../../contexts/routerContext';
 import { MeetingViewProps } from '../../views/MeetingSkeleton';
@@ -74,7 +76,26 @@ const CinemaMode = ({ children }: MeetingViewProps): ReactElement => {
 		'Expand participants list'
 	);
 
+	const cinemaContainerRef = useRef<HTMLDivElement>(null);
 	const { centralTile, carouselTiles } = useTilesOrder(meetingId!);
+	const stage = useScreensStage(meetingId!, cinemaContainerRef);
+	const stageScreens = stage?.screens;
+
+	const mainTiles = useMemo(
+		() => stageScreens ?? compact([centralTile]),
+		[centralTile, stageScreens]
+	);
+	const hasStage = !!stage;
+	const stripTiles = useMemo(
+		() =>
+			hasStage
+				? filter(
+						compact([centralTile, ...carouselTiles]),
+						(tile) => tile.type !== STREAM_TYPE.SCREEN
+					)
+				: carouselTiles,
+		[carouselTiles, centralTile, hasStage]
+	);
 
 	const toggleCarousel = useCallback(() => {
 		setIsCarouselVisible(!carouselIsVisible);
@@ -82,23 +103,29 @@ const CinemaMode = ({ children }: MeetingViewProps): ReactElement => {
 
 	useEffect(() => {
 		if (!carouselIsVisible) {
-			const subscription: Subscription = { userId: centralTile.userId, type: centralTile.type };
-			setUpdateSubscription(meetingId!, [subscription]);
+			setUpdateSubscription(
+				meetingId!,
+				map(mainTiles, ({ userId, type }) => ({ userId, type }))
+			);
 		}
-	}, [carouselIsVisible, centralTile, meetingId, setUpdateSubscription]);
+	}, [carouselIsVisible, mainTiles, meetingId, setUpdateSubscription]);
 
 	return (
 		<MainContainer orientation="horizontal">
 			<CustomContainer>
-				{!(carouselIsVisible && isChromeVisible) && <WhoIsSpeaking visibleTiles={[centralTile]} />}
-				<WhoIsSpeaking visibleTiles={concat(carouselTiles, centralTile)} />
-				<CinemaContainer data-testid="cinemaModeView">
-					<Tile
-						userId={centralTile?.userId}
-						meetingId={meetingId}
-						isScreenShare={centralTile?.type === STREAM_TYPE.SCREEN}
-						fill
-					/>
+				{!(carouselIsVisible && isChromeVisible) && <WhoIsSpeaking visibleTiles={mainTiles} />}
+				<WhoIsSpeaking visibleTiles={concat(stripTiles, mainTiles)} />
+				<CinemaContainer data-testid="cinemaModeView" ref={cinemaContainerRef}>
+					{stage ? (
+						<ScreensStage meetingId={meetingId!} {...stage} />
+					) : (
+						<Tile
+							userId={centralTile?.userId}
+							meetingId={meetingId}
+							isScreenShare={centralTile?.type === STREAM_TYPE.SCREEN}
+							fill
+						/>
+					)}
 				</CinemaContainer>
 				{children}
 			</CustomContainer>
@@ -124,7 +151,7 @@ const CinemaMode = ({ children }: MeetingViewProps): ReactElement => {
 						/>
 					</Tooltip>
 				</ChangeSidebarStatusButton>
-				{carouselIsVisible && <TilesBar carouselTiles={carouselTiles} centralTile={centralTile} />}
+				{carouselIsVisible && <TilesBar carouselTiles={stripTiles} mainTiles={mainTiles} />}
 			</CarouselContainer>
 		</MainContainer>
 	);

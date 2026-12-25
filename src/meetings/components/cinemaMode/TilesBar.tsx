@@ -46,10 +46,11 @@ const ButtonDownContainer = styled(Container)`
 
 type TilesBarProps = {
 	carouselTiles: TileData[];
-	centralTile: TileData;
+	// The tiles visible outside the strip
+	mainTiles: TileData[];
 };
 
-const TilesBar = ({ carouselTiles, centralTile }: TilesBarProps): ReactElement => {
+const TilesBar = ({ carouselTiles, mainTiles }: TilesBarProps): ReactElement => {
 	const { meetingId } = useContext(RouterContext);
 
 	const [t] = useTranslation();
@@ -96,22 +97,23 @@ const TilesBar = ({ carouselTiles, centralTile }: TilesBarProps): ReactElement =
 		[meetingId, tilesDataToRender]
 	);
 
-	// Subscribe tiles' stream
+	// Subscribe tiles' stream as soon as the strip is measured. A low window has no room for the tiles of
+	// the strip, but the main ones still need their stream.
+	const isMeasured = dimensions.width > 0;
 	useEffect(() => {
-		if (tilesDataToRender.length > 0) {
-			const subscriptions = map(tilesDataToRender, (value) => ({
+		if (isMeasured) {
+			const subscriptions = map(concat(tilesDataToRender, mainTiles), (value) => ({
 				userId: value.userId,
 				type: value.type
 			}));
-			subscriptions.push({ userId: centralTile.userId, type: centralTile.type });
 			setUpdateSubscription(meetingId!, subscriptions);
 		}
-	}, [tilesDataToRender, centralTile, meetingId, setUpdateSubscription]);
+	}, [isMeasured, tilesDataToRender, mainTiles, meetingId, setUpdateSubscription]);
 
 	return (
 		<TilesBarContainer mainAlignment="space-between">
 			<WhoIsSpeaking
-				visibleTiles={concat(tilesDataToRender, centralTile)}
+				visibleTiles={concat(tilesDataToRender, mainTiles)}
 				customStyle="left: -10rem"
 			/>
 			{showPaginationButtons && (

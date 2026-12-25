@@ -168,7 +168,7 @@ export const useMeetingsStoreSlice: StateCreator<
 		);
 		// Auto pin new screen share
 		if (streamType === STREAM_TYPE.SCREEN && status) {
-			get().setPinnedTile({ userId, type: streamType });
+			get().pinNewScreen(userId);
 		}
 	},
 	setWaitingList: (meetingId: string, waitingList: string[]): void => {

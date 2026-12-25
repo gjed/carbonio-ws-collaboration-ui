@@ -6,13 +6,14 @@
 
 import { find } from 'lodash';
 
+import { getNumberOfScreens } from './MeetingSelectors';
 import {
 	ActiveMeeting,
 	MeetingAccordionType,
 	MeetingChatVisibility,
 	MeetingViewType,
+	PinnedTile,
 	STREAM_TYPE,
-	TileData,
 	VirtualBackgroundType
 } from '../../types/store/ActiveMeetingTypes';
 import { RootStore } from '../../types/store/StoreTypes';
@@ -86,8 +87,14 @@ export const getLocalStreamVideo = (store: RootStore): MediaStream | undefined =
 export const getMeetingCarouselVisibility = (store: RootStore): boolean =>
 	!!store.activeMeeting?.isCarouselVisible;
 
-export const getPinnedTile = (store: RootStore): TileData | undefined =>
+export const getPinnedTile = (store: RootStore): PinnedTile | undefined =>
 	store.activeMeeting?.pinnedTile;
+
+// The stage shows all the shared screens together, unless the user chose a tile to look at
+export const getHasScreensStage = (store: RootStore, meetingId: string): boolean => {
+	const pinnedTile = getPinnedTile(store);
+	return getNumberOfScreens(store, meetingId) > 1 && (!pinnedTile || !!pinnedTile.isAutomatic);
+};
 
 const FALLBACK_ARRAY: string[] = [];
 

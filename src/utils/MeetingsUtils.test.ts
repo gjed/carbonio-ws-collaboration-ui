@@ -9,6 +9,8 @@ import {
 	createMeetingLinkFromOutside,
 	findAllPossiblePairs,
 	getMeetingIdFromLink,
+	getSharedScreens,
+	getStageGrid,
 	isCloseToWidescreen,
 	maximiseRowsAndColumns,
 	maximiseTileSize,
@@ -18,6 +20,7 @@ import {
 } from './MeetingsUtils';
 import { mockPlayAudio } from '../tests/setupTests';
 import { STREAM_TYPE, TileData } from '../types/store/ActiveMeetingTypes';
+import { MeetingParticipant } from '../types/store/MeetingTypes';
 
 describe('MeetingsUtils', () => {
 	describe('Audio feedback', () => {
@@ -29,6 +32,52 @@ describe('MeetingsUtils', () => {
 			sendAudioFeedback(MeetingSoundFeedback.NEW_WAITING_USER);
 
 			expect(mockPlayAudio).toHaveBeenCalledTimes(5);
+		});
+	});
+
+	describe('Stage of the shared screens', () => {
+		test.each([
+			[2, 1, 2],
+			[3, 2, 2],
+			[4, 2, 2],
+			[5, 2, 3],
+			[6, 2, 3]
+		])('%i screens are in %i rows and %i columns', (screens, rows, columns) => {
+			expect(getStageGrid({ width: 1200, height: 900 }, screens)).toEqual({ rows, columns });
+		});
+
+		test('more screens share a page when they fit', () => {
+			const { rows, columns } = getStageGrid({ width: 1600, height: 900 }, 8);
+			expect(rows * columns).toBeGreaterThanOrEqual(8);
+		});
+
+		test('a page never holds less than six screens', () => {
+			expect(getStageGrid({ width: 400, height: 300 }, 7)).toEqual({ rows: 2, columns: 3 });
+		});
+
+		test('the screens without a date come first, by the join of their owner and then by user id', () => {
+			const share = (
+				userId: string,
+				joinedAt: string,
+				dateScreenOn?: string
+			): MeetingParticipant => ({ userId, joinedAt, dateScreenOn, screenStreamOn: true });
+			const early = '2024-01-01T10:00:00.000Z';
+			const late = '2024-01-01T11:00:00.000Z';
+			const participants = {
+				a: share('a', early, late),
+				b: share('b', late),
+				d: share('d', early),
+				c: share('c', early),
+				e: share('e', late, early),
+				f: { userId: 'f', joinedAt: early }
+			};
+			expect(getSharedScreens(participants).map(({ userId }) => userId)).toEqual([
+				'c',
+				'd',
+				'b',
+				'e',
+				'a'
+			]);
 		});
 	});
 

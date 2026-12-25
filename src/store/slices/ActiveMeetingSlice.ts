@@ -19,10 +19,10 @@ import {
 	MeetingChatVisibility,
 	MeetingAccordionType,
 	MeetingViewType,
+	PinnedTile,
 	STREAM_TYPE,
 	StreamsSubscriptionMap,
 	Subscription,
-	TileData,
 	VirtualBackgroundType
 } from '../../types/store/ActiveMeetingTypes';
 import { RootStore } from '../../types/store/StoreTypes';
@@ -225,7 +225,7 @@ export const useActiveMeetingSlice: StateCreator<
 			'AM/SET_MEETING_CAROUSEL_VISIBILITY'
 		);
 	},
-	setPinnedTile: (tile: TileData | undefined): void => {
+	setPinnedTile: (tile: PinnedTile | undefined): void => {
 		set(
 			produce((draft: RootStore) => {
 				if (!draft.activeMeeting) return;
@@ -251,6 +251,13 @@ export const useActiveMeetingSlice: StateCreator<
 			false,
 			'AM/SET_PINNED_TILE'
 		);
+	},
+	// The rule for every screen share that starts: it never replaces a tile chosen by the user
+	pinNewScreen: (userId: string): void => {
+		const pinnedTile = get().activeMeeting?.pinnedTile;
+		if (!pinnedTile || pinnedTile.isAutomatic) {
+			get().setPinnedTile({ userId, type: STREAM_TYPE.SCREEN, isAutomatic: true });
+		}
 	},
 	setTalkingUser: (userId: string, isTalking: boolean): void => {
 		set(
