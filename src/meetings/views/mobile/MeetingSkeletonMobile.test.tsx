@@ -6,12 +6,18 @@
 
 import React from 'react';
 
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 
 import MeetingSkeletonMobile from './MeetingSkeletonMobile';
 import useStore from '../../../store/Store';
-import { createMockMeeting, createMockRoom } from '../../../tests/createMock';
+import {
+	createMockMeeting,
+	createMockParticipants,
+	createMockRoom,
+	createMockUser
+} from '../../../tests/createMock';
 import { routerContextSetup } from '../../../tests/test-utils';
+import { STREAM_TYPE } from '../../../types/store/ActiveMeetingTypes';
 import { PiPProvider } from '../../components/pictureInPicture/PictureInPictureProvider';
 
 const room = createMockRoom({ meetingId: 'meetingId' });
@@ -63,5 +69,27 @@ describe('MeetingSkeletonMobile test', () => {
 		await user.click(participantsButton);
 		const view = screen.getByTestId('mobile_participants_view');
 		expect(view).toBeInTheDocument();
+	});
+	test('The tiles view shows one tile while two screens are shared', () => {
+		const participants = ['user1', 'user2', 'user3'].map((userId) =>
+			createMockParticipants({ userId })
+		);
+		const store = useStore.getState();
+		store.setUserInfo(
+			participants.map(({ userId }) => createMockUser({ id: userId, name: userId }))
+		);
+		store.addRooms([room]);
+		store.addMeetings([{ ...meeting, participants }]);
+		store.meetingConnection(meeting.id);
+		routerContextSetup(
+			<PiPProvider>
+				<MeetingSkeletonMobile />
+			</PiPProvider>,
+			{ meetingId: meeting.id }
+		);
+		act(() => store.changeStreamStatus(meeting.id, 'user2', STREAM_TYPE.SCREEN, true));
+		act(() => store.changeStreamStatus(meeting.id, 'user3', STREAM_TYPE.SCREEN, true));
+		expect(screen.getAllByTestId('tile')).toHaveLength(1);
+		expect(screen.getByTestId('tile')).toHaveTextContent('user3');
 	});
 });

@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 
 import { CreateSnackbarFn, useSnackbar } from '@zextras/carbonio-design-system';
-import { filter, find, maxBy, size } from 'lodash';
+import { find, size } from 'lodash';
 import { useTranslation } from 'react-i18next';
 
 import useEventListener, {
@@ -19,6 +19,7 @@ import useRouting from './useRouting';
 import { PAGE_INFO_TYPE } from '../meetings/contexts/routerContext';
 import { getMeetingByMeetingId, leaveMeeting } from '../network';
 import useTiles from './useTiles';
+import { getMeetingViewSelected } from '../store/selectors/ActiveMeetingSelectors';
 import {
 	getMeetingActiveByMeetingId,
 	getMeetingParticipants,
@@ -26,9 +27,11 @@ import {
 } from '../store/selectors/MeetingSelectors';
 import { getRoomTypeSelector } from '../store/selectors/RoomsSelectors';
 import useStore from '../store/Store';
-import { STREAM_TYPE } from '../types/store/ActiveMeetingTypes';
+import { MeetingViewType, STREAM_TYPE } from '../types/store/ActiveMeetingTypes';
 import { MeetingParticipantMap } from '../types/store/MeetingTypes';
 import { RoomType } from '../types/store/RoomTypes';
+import { BrowserUtils } from '../utils/BrowserUtils';
+import { getAutomaticPin, getSharedScreens } from '../utils/MeetingsUtils';
 
 const useGeneralMeetingControls = (meetingId: string): void => {
 	const [t] = useTranslation();
@@ -46,7 +49,9 @@ const useGeneralMeetingControls = (meetingId: string): void => {
 	const meetingParticipants: MeetingParticipantMap | undefined = useStore((store) =>
 		getMeetingParticipants(store, meetingId)
 	);
+	const meetingViewSelected = useStore(getMeetingViewSelected);
 	const setPinnedTile = useStore((store) => store.setPinnedTile);
+	const pinNewScreen = useStore((store) => store.pinNewScreen);
 	const meetingDisconnection = useStore((store) => store.meetingDisconnection);
 	const websocketNetworkStatus = useStore(({ connections }) => connections.status.websocket);
 
@@ -82,25 +87,33 @@ const useGeneralMeetingControls = (meetingId: string): void => {
 		};
 	}, [leaveMeetingAction]);
 
-	// Handle pinned tile disappearance
+	// Keep the pin on an existing tile
 	useEffect(() => {
 		const pinnedTile = useStore.getState().activeMeeting?.pinnedTile;
+		// The mobile view has no stage
+		const canHaveStage =
+			size(getSharedScreens(meetingParticipants)) > 1 && !BrowserUtils.isMobile();
+		if (!pinnedTile) {
+			// With the stage there is always an automatic pin, so the last screen left becomes the main tile
+			if (canHaveStage && meetingViewSelected === MeetingViewType.CINEMA) {
+				setPinnedTile(getAutomaticPin(meetingParticipants));
+			}
+			return;
+		}
 		const isDisappeared = !find(
 			tiles,
-			(tile) => tile.userId === pinnedTile?.userId && tile.type === pinnedTile?.type
+			(tile) => tile.userId === pinnedTile.userId && tile.type === pinnedTile.type
 		);
-		if (pinnedTile) {
-			// Remove pin in face to face mode || Remove pin video if participant left
-			if (size(tiles) < 3 || (isDisappeared && pinnedTile?.type === STREAM_TYPE.VIDEO)) {
-				setPinnedTile(undefined);
-			} else if (isDisappeared && pinnedTile?.type === STREAM_TYPE.SCREEN) {
-				// Remove pin screen if participant left or stopped sharing replacing with another screen
-				const allScreenShare = filter(tiles, (tile) => tile.type === STREAM_TYPE.SCREEN);
-				const screenToPin = maxBy(allScreenShare, (tile) => tile.creationDate);
-				setPinnedTile(screenToPin);
-			}
+		if (size(tiles) < 3) {
+			// Remove pin in face to face mode
+			setPinnedTile(undefined);
+		} else if (isDisappeared) {
+			// The participant left or stopped sharing: replace the pin with a screen still shared. A video is
+			// replaced only to return to the stage.
+			const isReplaceable = pinnedTile.type === STREAM_TYPE.SCREEN || canHaveStage;
+			setPinnedTile(isReplaceable ? getAutomaticPin(meetingParticipants) : undefined);
 		}
-	}, [tiles, setPinnedTile]);
+	}, [meetingParticipants, meetingViewSelected, tiles, setPinnedTile]);
 
 	// Pin screen share tile if I join a meeting with it (to do only once after join)
 	useEffect(() => {
@@ -109,13 +122,10 @@ const useGeneralMeetingControls = (meetingId: string): void => {
 			(user) => user.screenStreamOn === true
 		);
 		if (screenShareParticipant) {
-			setPinnedTile({
-				userId: screenShareParticipant.userId,
-				type: STREAM_TYPE.SCREEN
-			});
+			pinNewScreen(screenShareParticipant.userId);
 		}
 		// eslint-disable-next-line
-	}, [setPinnedTile]);
+	}, [pinNewScreen]);
 
 	// Disconnect user if he joins the meeting with other session
 	const meetingParticipantClashedHandler = useCallback(

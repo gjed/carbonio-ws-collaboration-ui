@@ -4,8 +4,22 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { concat, find, forEach, indexOf, last, map, min, range, split, without } from 'lodash';
+import {
+	concat,
+	filter,
+	find,
+	forEach,
+	indexOf,
+	last,
+	map,
+	min,
+	range,
+	sortBy,
+	split,
+	without
+} from 'lodash';
 
+import { dateToTimestamp } from './dateUtils';
 import { CARBONIO_PATH, MEETINGS_PATH } from '../constants/appConstants';
 import audioOff from '../meetings/assets/AudioOFF.mp3';
 import audioOn from '../meetings/assets/AudioON.mp3';
@@ -13,7 +27,8 @@ import meetingIn from '../meetings/assets/MeetingIN.mp3';
 import raiseHandSound from '../meetings/assets/raiseHand.mp3';
 import screenshareOn from '../meetings/assets/ScreenShareON.mp3';
 import waitingUserSound from '../meetings/assets/waitingUserOnQueue.mp3';
-import { STREAM_TYPE, TileData } from '../types/store/ActiveMeetingTypes';
+import { PinnedTile, STREAM_TYPE, TileData } from '../types/store/ActiveMeetingTypes';
+import { MeetingParticipantMap } from '../types/store/MeetingTypes';
 
 export enum MeetingSoundFeedback {
 	MEETING_JOIN_NOTIFICATION = 'meetingJoinNotification',
@@ -114,6 +129,47 @@ export const maximiseTileSize = (
 	const minVoidGrid = grid[indexOf(voids, minVoid)];
 
 	return { tileWidth: minVoidGrid.tileWidth, rows: minVoidAxes.rows, columns: minVoidAxes.columns };
+};
+
+const MIN_STAGE_TILE_WIDTH = 300;
+
+// The rows and columns of a page of the stage. A page never holds less than the biggest fixed grid,
+// so one more screen does not hide the ones already visible.
+export const getStageGrid = (dimensions: Dimensions, numberOfScreens: number): Grid => {
+	if (numberOfScreens <= 2) return { rows: 1, columns: 2 };
+	if (numberOfScreens <= 4) return { rows: 2, columns: 2 };
+	if (numberOfScreens <= 6) return { rows: 2, columns: 3 };
+	const fullGrid = maximiseRowsAndColumns(dimensions, MIN_STAGE_TILE_WIDTH);
+	const rows = Math.max(2, fullGrid.rows);
+	const columns = Math.max(3, fullGrid.columns);
+	return rows * columns < numberOfScreens
+		? { rows, columns }
+		: maximiseTileSize(dimensions, numberOfScreens);
+};
+
+// From the oldest to the newest. A share that was already running on join has no date: it comes first.
+export const getSharedScreens = (participants: MeetingParticipantMap | undefined): TileData[] =>
+	map(
+		sortBy(
+			filter(participants, (participant) => participant.screenStreamOn === true),
+			[
+				({ dateScreenOn }): number => (dateScreenOn ? dateToTimestamp(dateScreenOn) : 0),
+				({ joinedAt }): number => dateToTimestamp(joinedAt),
+				'userId'
+			]
+		),
+		({ userId, dateScreenOn }) => ({
+			userId,
+			type: STREAM_TYPE.SCREEN,
+			creationDate: dateScreenOn
+		})
+	);
+
+export const getAutomaticPin = (
+	participants: MeetingParticipantMap | undefined
+): PinnedTile | undefined => {
+	const newestScreen = last(getSharedScreens(participants));
+	return newestScreen && { ...newestScreen, isAutomatic: true };
 };
 
 type Dimensions = {

@@ -6,10 +6,16 @@
 
 import { useCallback, useMemo } from 'react';
 
-import { getPinnedTile } from '../store/selectors/ActiveMeetingSelectors';
-import { getNumberOfTiles } from '../store/selectors/MeetingSelectors';
+import { getHasScreensStage, getPinnedTile } from '../store/selectors/ActiveMeetingSelectors';
+import {
+	getMeetingParticipants,
+	getNumberOfScreens,
+	getNumberOfTiles
+} from '../store/selectors/MeetingSelectors';
 import useStore from '../store/Store';
-import { STREAM_TYPE, TileData } from '../types/store/ActiveMeetingTypes';
+import { PinnedTile, STREAM_TYPE } from '../types/store/ActiveMeetingTypes';
+import { BrowserUtils } from '../utils/BrowserUtils';
+import { getAutomaticPin } from '../utils/MeetingsUtils';
 
 type usePinnedTileReturn = {
 	isPinned: boolean;
@@ -21,25 +27,36 @@ const usePinnedTile = (
 	userId: string,
 	isScreenShare = false
 ): usePinnedTileReturn => {
-	const pinnedTile: TileData | undefined = useStore(getPinnedTile);
+	const pinnedTile: PinnedTile | undefined = useStore(getPinnedTile);
 	const setPinnedTile = useStore((store) => store.setPinnedTile);
 	const numberOfTiles = useStore((store) => getNumberOfTiles(store, meetingId));
+	// The mobile view has no stage
+	const hasStage = useStore(
+		(store) => getHasScreensStage(store, meetingId) && !BrowserUtils.isMobile()
+	);
 
 	const isPinned = useMemo(
 		() =>
 			!!pinnedTile &&
+			!hasStage &&
 			pinnedTile.userId === userId &&
 			((pinnedTile.type === STREAM_TYPE.VIDEO && !isScreenShare) ||
 				(pinnedTile.type === STREAM_TYPE.SCREEN && isScreenShare)),
-		[pinnedTile, userId, isScreenShare]
+		[pinnedTile, hasStage, userId, isScreenShare]
 	);
 
 	const switchPinnedTile = useCallback(() => {
-		const tileData = !isPinned
-			? { userId, type: isScreenShare ? STREAM_TYPE.SCREEN : STREAM_TYPE.VIDEO }
-			: undefined;
-		setPinnedTile(tileData);
-	}, [isPinned, isScreenShare, setPinnedTile, userId]);
+		if (!isPinned) {
+			setPinnedTile({ userId, type: isScreenShare ? STREAM_TYPE.SCREEN : STREAM_TYPE.VIDEO });
+			return;
+		}
+		// An automatic pin gives the stage back and remembers the view to restore after the last share
+		const store = useStore.getState();
+		const returnsToStage = getNumberOfScreens(store, meetingId) > 1 && !BrowserUtils.isMobile();
+		setPinnedTile(
+			returnsToStage ? getAutomaticPin(getMeetingParticipants(store, meetingId)) : undefined
+		);
+	}, [isPinned, isScreenShare, meetingId, setPinnedTile, userId]);
 
 	const canUsePinFeature = useMemo(() => numberOfTiles > 2, [numberOfTiles]);
 

@@ -140,17 +140,16 @@ export const getCentralTileData = (store: RootStore, meetingId: string): TileDat
 	return undefined;
 };
 
-export const getNumberOfTiles = (store: RootStore, meetingId: string): number => {
-	const meeting = store.meetings[meetingId];
-	if (meeting) {
-		const participantWithScreen = filter(
-			meeting.participants,
+export const getNumberOfScreens = (store: RootStore, meetingId: string): number =>
+	size(
+		filter(
+			store.meetings[meetingId]?.participants,
 			(participant) => participant.screenStreamOn === true
-		);
-		return size(meeting.participants) + size(participantWithScreen);
-	}
-	return 0;
-};
+		)
+	);
+
+export const getNumberOfTiles = (store: RootStore, meetingId: string): number =>
+	size(store.meetings[meetingId]?.participants) + getNumberOfScreens(store, meetingId);
 
 const emptyList: string[] = [];
 

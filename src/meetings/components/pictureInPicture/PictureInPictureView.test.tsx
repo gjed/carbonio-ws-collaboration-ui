@@ -83,4 +83,16 @@ describe('PictureInPictureView', () => {
 		const logoutButton = screen.getByTestId('icon: LogOutOutline');
 		expect(logoutButton).toBeInTheDocument();
 	});
+	test('It shows one tile while two screens are shared', async () => {
+		await act(async () => {
+			storeSetupGroupMeetingPip();
+		});
+		act(() => {
+			const store = useStore.getState();
+			store.changeStreamStatus(meeting.id, user2.id, STREAM_TYPE.SCREEN, true);
+			store.changeStreamStatus(meeting.id, user3.id, STREAM_TYPE.SCREEN, true);
+		});
+		expect(screen.getAllByTestId('tile')).toHaveLength(1);
+		expect(screen.getByTestId('tile')).toHaveTextContent('user 3');
+	});
 });
