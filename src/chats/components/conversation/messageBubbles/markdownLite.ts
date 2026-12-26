@@ -6,9 +6,10 @@
 
 // Chat-oriented markdown subset: everything not in the whitelist below stays
 // literal by construction (headings, hr, tables, images, indentation, blank
-// lines). Compared to CommonMark we intentionally drop: backslash escapes,
-// HTML entities, reference-style links, nested blockquotes, multi-line list
-// items, emphasis spanning newlines, bold-inside-italic with * markers.
+// lines). Compared to CommonMark we intentionally drop: HTML entities,
+// reference-style links, nested blockquotes, multi-line list items, emphasis
+// spanning newlines, bold-inside-italic with * markers. A backslash escapes
+// only the characters in ESCAPE.
 
 export type InlineToken =
 	| { type: 'text'; value: string }
@@ -22,23 +23,20 @@ export type Block =
 	| { type: 'blank' }
 	| { type: 'quote'; content: string }
 	| { type: 'list'; ordered: boolean; start: number; items: string[] }
-	| { type: 'codeBlock'; language: string; code: string };
+	| { type: 'codeBlock'; language: string; info?: string; code: string };
 
-const FENCE_OPEN = /^```([^\s`]{0,50})\s{0,10}$/;
-const FENCE_CLOSE = /^```\s{0,10}$/;
+// opening line: up to three spaces, the backticks, the language and any other text
+const FENCE_OPEN = /^( {0,3})```[ \t]*([^\s`]{0,50})(?:\s([^`]*))?$/;
+const FENCE_CLOSE = /^ {0,3}```\s*$/;
+const FENCE_ONE_LINE = /^ {0,3}```(?!`)((?:(?!```).)+)```\s*$/;
 const QUOTE_LINE = /^> ?/;
 const UL_ITEM = /^[-*] /;
 const OL_ITEM = /^(\d{1,9})\. /;
 
-function startsBlock(line: string): boolean {
-	return (
-		line === '' ||
-		FENCE_OPEN.test(line) ||
-		QUOTE_LINE.test(line) ||
-		UL_ITEM.test(line) ||
-		OL_ITEM.test(line)
-	);
-}
+// a code line that would close the block is written with a backslash in front of
+// its backticks
+const FENCE_CLOSE_IN_CODE = /^( {0,3})(\\*```\s*)$/;
+const ESCAPED_FENCE_CLOSE = /^( {0,3})\\(\\*```\s*)$/;
 
 type BlockScan = { block: Block; next: number };
 
@@ -55,15 +53,50 @@ function consumeWhile(
 }
 
 function scanFence(lines: string[], index: number): BlockScan | null {
+	const oneLine = FENCE_ONE_LINE.exec(lines[index]);
+	if (oneLine?.[1].trim()) {
+		return {
+			block: { type: 'codeBlock', language: '', code: oneLine[1].trim() },
+			next: index + 1
+		};
+	}
+
 	const fence = FENCE_OPEN.exec(lines[index]);
 	if (!fence) return null;
 
-	// unclosed fence: the code block runs to the end of the message
 	const { taken, next } = consumeWhile(lines, index + 1, (line) => !FENCE_CLOSE.test(line));
+	// unclosed fence: the opening line stays literal text
+	if (next === lines.length) return null;
+
+	const [, indentation, language, info] = fence;
+	const indentationPattern = new RegExp(`^ {0,${indentation.length}}`);
 	return {
-		block: { type: 'codeBlock', language: fence[1], code: taken.join('\n') },
+		block: {
+			type: 'codeBlock',
+			language,
+			...(info?.trim() && { info: info.trim() }),
+			code: taken
+				.map((line) => line.replace(indentationPattern, '').replace(ESCAPED_FENCE_CLOSE, '$1$2'))
+				.join('\n')
+		},
 		next: next + 1
 	};
+}
+
+// the inverse of scanFence: parsing the result gives back the same code
+export function buildFence(language: string, code: string): string {
+	const lines = code
+		.replaceAll(/\r\n?/g, '\n')
+		.split('\n')
+		.map((line) => line.replace(FENCE_CLOSE_IN_CODE, '$1\\$2'));
+	return [`\`\`\`${language}`, ...lines, '```'].join('\n');
+}
+
+// text is what precedes the caret: true when it opens a fence and does not close it
+export function endsInsideFence(text: string): boolean {
+	return text
+		.split('\n')
+		.reduce((isOpen, line) => (isOpen ? !FENCE_CLOSE.test(line) : FENCE_OPEN.test(line)), false);
 }
 
 function scanQuote(lines: string[], index: number): BlockScan {
@@ -91,9 +124,23 @@ function scanList(lines: string[], index: number): BlockScan | null {
 	};
 }
 
+function startsBlock(lines: string[], index: number): boolean {
+	const line = lines[index];
+	return (
+		line === '' ||
+		QUOTE_LINE.test(line) ||
+		UL_ITEM.test(line) ||
+		OL_ITEM.test(line) ||
+		scanFence(lines, index) !== null
+	);
+}
+
 function scanParagraph(lines: string[], index: number): BlockScan {
-	const { taken, next } = consumeWhile(lines, index, (line) => !startsBlock(line));
-	return { block: { type: 'paragraph', content: taken.join('\n') }, next };
+	let next = index + 1;
+	while (next < lines.length && !startsBlock(lines, next)) {
+		next += 1;
+	}
+	return { block: { type: 'paragraph', content: lines.slice(index, next).join('\n') }, next };
 }
 
 function scanBlock(lines: string[], index: number): BlockScan {
@@ -123,20 +170,23 @@ export function parseBlocks(source: string): Block[] {
 	return blocks;
 }
 
-const CODE_SPAN = /`([^`\n]{1,2000})`/;
-const IMAGE = /!\[[^\]\n]{0,500}\]\([^)\n]{0,2000}\)/;
-const LINK = /\[([^\]\n]{1,500})\]\((https?:\/\/[^)\s]{1,2000}|mailto:[^)\s]{1,320})\)/;
-const AUTOLINK = /<(https?:\/\/[^\s>]{1,2000})>/;
-const BARE_URL = /https?:\/\/[^\s<>]{1,2000}/;
-const WWW_URL = /(?<![\w.])www\.[A-Za-z0-9-]{1,63}\.[^\s<>]{2,500}/;
-const EMAIL = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,24}/;
+// the global flag lets parseInline search from a position
+const ESCAPE = /\\([*_~`])/g;
+const CODE_SPAN = /`([^`\n]{1,2000})`/g;
+const IMAGE = /!\[[^\]\n]{0,500}\]\([^)\n]{0,2000}\)/g;
+const LINK = /\[([^\]\n]{1,500})\]\((https?:\/\/[^)\s]{1,2000}|mailto:[^)\s]{1,320})\)/g;
+const AUTOLINK = /<(https?:\/\/[^\s>]{1,2000})>/g;
+const BARE_URL = /https?:\/\/[^\s<>]{1,2000}/g;
+const WWW_URL = /(?<![\w.])www\.[A-Za-z0-9-]{1,63}\.[^\s<>]{2,500}/g;
+const EMAIL = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,24}/g;
 // delimiters must hug their content (no inner leading/trailing space) so
-// literal uses like "2 * 3 * 4" or snake_case identifiers are left alone
-const STRONG_ASTERISK = /\*\*(?!\s)([^\n]{1,1000}?)(?<!\s)\*\*/;
-const STRONG_UNDERSCORE = /(?<!\w)__(?!\s)([^\n]{1,1000}?)(?<!\s)__(?!\w)/;
-const EM_ASTERISK = /\*(?![\s*])([^*\n]{1,1000}?)(?<!\s)\*/;
-const EM_UNDERSCORE = /(?<!\w)_(?![\s_])([^_\n]{1,1000}?)(?<!\s)_(?!\w)/;
-const DEL = /~~(?!\s)([^\n]{1,1000}?)(?<!\s)~~/;
+// literal uses like "2 * 3 * 4" or snake_case identifiers are left alone; an
+// escaped delimiter does not close the emphasis
+const STRONG_ASTERISK = /\*\*(?!\s)([^\n]{1,1000}?)(?<![\s\\])\*\*/g;
+const STRONG_UNDERSCORE = /(?<!\w)__(?!\s)([^\n]{1,1000}?)(?<![\s\\])__(?!\w)/g;
+const EM_ASTERISK = /\*(?![\s*])((?:\\\*|[^*\n]){1,1000}?)(?<![\s\\])\*/g;
+const EM_UNDERSCORE = /(?<!\w)_(?![\s_])((?:\\_|[^_\n]){1,1000}?)(?<![\s\\])_(?!\w)/g;
+const DEL = /~~(?!\s)([^\n]{1,1000}?)(?<![\s\\])~~/g;
 
 // bare URLs often end a sentence: trailing punctuation is not part of the link
 function trimBareUrl(url: string): string {
@@ -167,6 +217,13 @@ function emphasisRule(pattern: RegExp, emphasis: 'strong' | 'em' | 'del'): Inlin
 
 const RULES: InlineRule[] = [
 	{
+		pattern: ESCAPE,
+		toResult: (match): RuleResult => ({
+			token: { type: 'text', value: match[1] },
+			length: match[0].length
+		})
+	},
+	{
 		pattern: CODE_SPAN,
 		toResult: (match): RuleResult => ({
 			token: { type: 'code', value: match[1] },
@@ -187,7 +244,11 @@ const RULES: InlineRule[] = [
 	{
 		pattern: LINK,
 		toResult: (match): RuleResult => ({
-			token: { type: 'link', href: match[2], text: match[1] },
+			token: {
+				type: 'link',
+				href: match[2],
+				text: match[1].replaceAll(ESCAPE, '$1')
+			},
 			length: match[0].length
 		})
 	},
@@ -227,14 +288,27 @@ const RULES: InlineRule[] = [
 	emphasisRule(DEL, 'del')
 ];
 
-type BestMatch = { index: number; match: RegExpExecArray; rule: InlineRule };
+type BestMatch = { match: RegExpExecArray; rule: InlineRule };
 
-function findEarliestMatch(rest: string): BestMatch | null {
+// matches holds the next match of each rule. A rule searches again only when the
+// position has passed its match: searching after every token takes seconds on a
+// crafted message
+function findEarliestMatch(
+	text: string,
+	position: number,
+	matches: Map<InlineRule, RegExpExecArray | null>
+): BestMatch | null {
 	let best: BestMatch | null = null;
 	RULES.forEach((rule) => {
-		const match = rule.pattern.exec(rest);
-		if (match && (best === null || match.index < best.index)) {
-			best = { index: match.index, match, rule };
+		const { pattern } = rule;
+		let match = matches.get(rule);
+		if (match === undefined || (match && match.index < position)) {
+			pattern.lastIndex = position;
+			match = pattern.exec(text);
+			matches.set(rule, match);
+		}
+		if (match && (best === null || match.index < best.match.index)) {
+			best = { match, rule };
 		}
 	});
 	return best;
@@ -244,26 +318,60 @@ function findEarliestMatch(rest: string): BestMatch | null {
 // delimiters, unsupported markers) falls through as plain text
 export function parseInline(text: string): InlineToken[] {
 	const tokens: InlineToken[] = [];
-	let rest = text;
+	const matches = new Map<InlineRule, RegExpExecArray | null>();
+	let position = 0;
 
-	while (rest.length > 0) {
-		const best = findEarliestMatch(rest);
+	while (position < text.length) {
+		const best = findEarliestMatch(text, position, matches);
 		if (best === null) {
-			tokens.push({ type: 'text', value: rest });
+			tokens.push({ type: 'text', value: text.slice(position) });
 			break;
 		}
 
-		if (best.index > 0) {
-			tokens.push({ type: 'text', value: rest.slice(0, best.index) });
+		const { match, rule } = best;
+		if (match.index > position) {
+			tokens.push({ type: 'text', value: text.slice(position, match.index) });
 		}
-		const result = best.rule.toResult(best.match);
+		const result = rule.toResult(match);
 		tokens.push(
 			'token' in result
 				? result.token
 				: { type: result.emphasis, children: parseInline(result.content) }
 		);
-		rest = rest.slice(best.index + result.length);
+		position = match.index + result.length;
 	}
 
 	return tokens;
+}
+
+function inlineToPlainText(tokens: InlineToken[]): string {
+	return tokens
+		.map((token) => {
+			if ('children' in token) return inlineToPlainText(token.children);
+			return token.type === 'link' ? token.text : token.value;
+		})
+		.join('');
+}
+
+function blockToPlainText(block: Block): string {
+	switch (block.type) {
+		case 'blank':
+			return '';
+		case 'codeBlock':
+			return block.code;
+		case 'list':
+			return block.items
+				.map((item, index) => {
+					const marker = block.ordered ? `${block.start + index}.` : '•';
+					return `${marker} ${inlineToPlainText(parseInline(item))}`;
+				})
+				.join('\n');
+		default:
+			return inlineToPlainText(parseInline(block.content));
+	}
+}
+
+// the message without its markers, for places that show text and not elements
+export function toPlainText(source: string): string {
+	return parseBlocks(source).map(blockToPlainText).join('\n');
 }

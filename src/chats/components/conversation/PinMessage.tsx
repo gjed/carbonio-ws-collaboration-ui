@@ -20,6 +20,7 @@ import { useTranslation } from 'react-i18next';
 
 import AttachmentSmallView from './messageBubbles/AttachmentSmallView';
 import ForwardInfo from './messageBubbles/ForwardInfo';
+import { toPlainText } from './messageBubbles/markdownLite';
 import MarkdownMessage from './messageBubbles/MarkdownMessage';
 import useAvatarUtilities from '../../../hooks/useAvatarUtilities';
 import { usePinMessage } from '../../../hooks/usePinMessage';
@@ -256,7 +257,7 @@ export const PinMessage = ({ pinnedMessage }: PinMessageProps): React.JSX.Elemen
 						/>
 					)}
 					<Text overflow="ellipsis" style={{ flex: 1 }}>
-						{pinnedMessage.text || pinnedMessage.attachment?.name}
+						{toPlainText(pinnedMessage.text) || pinnedMessage.attachment?.name}
 					</Text>
 				</Row>
 			</Row>

@@ -113,6 +113,14 @@ describe('HighlightedText', () => {
 		expect(screen.getByText('World')).toBeVisible();
 	});
 
+	test('should not show Markdown markers', () => {
+		const { container } = setup(
+			<HighlightedText text="run **npm test** and `npm start`" searchText="test" />
+		);
+		expect(container).toHaveTextContent('run npm test and npm start');
+		expect(screen.getByText('test')).toHaveStyle(highlightedColor);
+	});
+
 	test('should handle empty text', () => {
 		const { container } = setup(<HighlightedText text="" searchText="test" />);
 

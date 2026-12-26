@@ -26,7 +26,8 @@ export type ActiveMeetingSlice = {
 	setMeetingViewSelected: (viewType: MeetingViewType) => void;
 	setUpdateSubscription: (meetingId: string, subscriptions: Subscription[]) => void;
 	setIsCarouseVisible: (status: boolean) => void;
-	setPinnedTile: (tile: TileData | undefined) => void;
+	setPinnedTile: (tile: PinnedTile | undefined) => void;
+	pinNewScreen: (userId: string) => void;
 	setBackgroundStream: (stream: MediaStream) => void;
 	removeBackgroundStream: () => void;
 	setBackgroundImage: (image: VirtualBackgroundType) => void;
@@ -95,7 +96,11 @@ export type TileData = {
 
 export type Subscription = Pick<TileData, 'userId' | 'type'>;
 
-export type PinnedTile = TileData & { previousViewType?: MeetingViewType };
+export type PinnedTile = TileData & {
+	previousViewType?: MeetingViewType;
+	// Set when the tile was pinned by the application and not chosen by the user
+	isAutomatic?: boolean;
+};
 
 export type VirtualBackground = {
 	backgroundImage: VirtualBackgroundType;

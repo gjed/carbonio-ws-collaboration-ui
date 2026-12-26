@@ -172,6 +172,25 @@ beforeEach(() => {
 });
 
 describe('Message bubble component visualization', () => {
+	test('Display replied text message without Markdown markers', () => {
+		setup(
+			<Bubble
+				message={createMockTextMessage({
+					roomId: mockedRoom.id,
+					repliedMessage: createMockTextMessage({
+						id: 'markdownRepliedId',
+						roomId: mockedRoom.id,
+						text: 'use **`npm test`** first'
+					})
+				})}
+				prevMessageIsFromSameSender={false}
+				nextMessageIsFromSameSender={false}
+				messageRef={React.createRef<HTMLDivElement>()}
+			/>
+		);
+		expect(screen.getByText('use npm test first')).toBeVisible();
+	});
+
 	test('Display replied text message', () => {
 		setup(
 			<Bubble

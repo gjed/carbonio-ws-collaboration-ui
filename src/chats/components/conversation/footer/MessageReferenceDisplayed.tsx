@@ -21,6 +21,7 @@ import {
 } from '../../../../types/store/ActiveConversationTypes';
 import { TextMessage } from '../../../../types/store/ChatsRegistryTypes';
 import { getAttachmentThumbnailURL } from '../../../../utils/attachmentUtils';
+import { toPlainText } from '../messageBubbles/markdownLite';
 
 const BorderContainer = styled(Container)<{
 	$customBorderColor: string;
@@ -87,11 +88,11 @@ const MessageReferenceDisplayed: React.FC<MessageReferenceDisplayedProps> = ({
 		if (message.attachment) {
 			//  Always display text (even if it's empty) when editing an attachment description
 			if (referenceMessage.actionType === 'edit') {
-				return message.text;
+				return toPlainText(message.text);
 			}
-			return message.text !== '' ? message.text : message.attachment.name;
+			return message.text !== '' ? toPlainText(message.text) : message.attachment.name;
 		}
-		return message.text;
+		return toPlainText(message.text);
 	}, [message, referenceMessage.actionType]);
 
 	const previewURL = useMemo(() => {

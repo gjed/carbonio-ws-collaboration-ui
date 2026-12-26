@@ -15,9 +15,8 @@ import { Z_INDEX_RANK } from '../../../types/generics';
 import MuteForAllModal from '../sidebar/ParticipantsAccordion/MuteForAllModal';
 
 export const HoverContainer = styled(Container)`
-	aspect-ratio: 16/9;
-	border-radius: 0.5rem;
-	height: auto;
+	border-radius: inherit;
+	height: 100%;
 	opacity: 0;
 	position: absolute;
 	background-color: rgba(255, 255, 255, 0.7);

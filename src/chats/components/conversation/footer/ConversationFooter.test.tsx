@@ -294,6 +294,46 @@ describe('ConversationFooter', () => {
 		expect(imageCopied).toBeInTheDocument();
 	});
 
+	test('Enter inside an open fence adds a line, after the closing fence it sends', async () => {
+		const sendChatMessage = vi.spyOn(xmppClient, 'sendChatMessage').mockReturnValue();
+		const { user } = storeSetupAdvanced();
+		const textArea = screen.getByRole('textbox');
+		await user.type(textArea, '```js{Enter}a();{Enter}```');
+		expect(textArea).toHaveValue('```js\na();\n```');
+		expect(sendChatMessage).not.toHaveBeenCalled();
+		await user.type(textArea, '{Enter}');
+		expect(sendChatMessage).toHaveBeenCalledWith(mockedRoom.id, '```js\na();\n```');
+	});
+
+	test('Tab inserts an indent only inside a fence', async () => {
+		const { user } = storeSetupAdvanced();
+		const textArea = screen.getByRole<HTMLTextAreaElement>('textbox');
+		await user.type(textArea, '```{Enter}ab');
+		await user.type(textArea, '{Tab}', { initialSelectionStart: 5, initialSelectionEnd: 5 });
+		expect(textArea).toHaveValue('```\na\tb');
+		expect(textArea.selectionStart).toBe(6);
+		expect(textArea).toHaveFocus();
+
+		await user.tab({ shift: true });
+		expect(textArea).not.toHaveFocus();
+		expect(textArea).toHaveValue('```\na\tb');
+
+		await user.clear(textArea);
+		await user.type(textArea, 'text');
+		await user.tab();
+		expect(textArea).toHaveValue('text');
+		expect(textArea).not.toHaveFocus();
+	});
+
+	test('Tab inside a fence counts as typing', async () => {
+		const sendIsWriting = vi.spyOn(xmppClient, 'sendIsWriting');
+		useStore.getState().setDraftMessage(mockedRoom.id, '```\na');
+		const { user } = storeSetupAdvanced();
+		await user.type(screen.getByRole('textbox'), '{Tab}');
+		expect(screen.getByRole('textbox')).toHaveValue('```\na\t');
+		expect(sendIsWriting).toHaveBeenCalledWith(mockedRoom.id);
+	});
+
 	test('User can reply to a message attaching a file', async () => {
 		const store = useStore.getState();
 		// Set reply message

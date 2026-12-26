@@ -7,15 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import {
-	debounce,
-	differenceWith,
-	findIndex,
-	first,
-	intersectionWith,
-	isEqual,
-	size
-} from 'lodash';
+import { debounce, differenceWith, findIndex, first, intersectionWith, size } from 'lodash';
 
 import useTiles from './useTiles';
 import { getPinnedTile } from '../store/selectors/ActiveMeetingSelectors';
@@ -23,6 +15,10 @@ import { getTalkingList } from '../store/selectors/MeetingMediaSelectors';
 import useStore from '../store/Store';
 import { STREAM_TYPE, TileData } from '../types/store/ActiveMeetingTypes';
 import { orderSpeakingTiles } from '../utils/MeetingsUtils';
+
+// After a reconnect the shares have a new date: it doesn't identify a tile
+const isSameTile = (tile: TileData, otherTile: TileData): boolean =>
+	tile.userId === otherTile.userId && tile.type === otherTile.type;
 
 const useTilesOrder = (meetingId: string): { centralTile: TileData; carouselTiles: TileData[] } => {
 	const pinnedTile: TileData | undefined = useStore(getPinnedTile);
@@ -36,13 +32,13 @@ const useTilesOrder = (meetingId: string): { centralTile: TileData; carouselTile
 	useEffect(() => {
 		if (size(tilesData) > size(tiles)) {
 			setTiles((tiles) => {
-				const newTiles = differenceWith(tilesData, tiles, isEqual);
+				const newTiles = differenceWith(tilesData, tiles, isSameTile);
 				return [...tiles, ...newTiles];
 			});
 		}
 
 		if (size(tilesData) < size(tiles)) {
-			setTiles((tiles) => intersectionWith(tiles, tilesData, isEqual));
+			setTiles((tiles) => intersectionWith(tiles, tilesData, isSameTile));
 		}
 	}, [tilesData, tiles]);
 

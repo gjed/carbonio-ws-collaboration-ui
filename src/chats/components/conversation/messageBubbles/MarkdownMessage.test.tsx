@@ -6,10 +6,17 @@
 
 import React from 'react';
 
-import { screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 
+import { DARK_CODE_COLORS, LIGHT_CODE_COLORS } from './codeColors';
 import MarkdownMessage from './MarkdownMessage';
+import { mockDarkReaderIsEnabled } from '../../../../../__mocks__/darkreader';
 import { setup } from '../../../../tests/test-utils';
+import { BrowserUtils } from '../../../../utils/BrowserUtils';
+import { createCodeEditor } from '../footer/codeEditor';
+
+// Monaco needs a real browser
+vi.mock('../footer/codeEditor', () => ({ createCodeEditor: vi.fn() }));
 
 const EXAMPLE_URL = 'https://example.com';
 
@@ -58,16 +65,79 @@ describe('MarkdownMessage', () => {
 		expect(screen.getByText('item two')).toBeVisible();
 	});
 
+	test('a link shows the address it opens', () => {
+		setup(<MarkdownMessage text={`[https://other.example.org](${EXAMPLE_URL})`} />);
+		expect(screen.getByText('https://other.example.org')).toHaveAttribute('title', EXAMPLE_URL);
+	});
+
 	test('renders blockquote', () => {
 		setup(<MarkdownMessage text="> a quote" />);
 		const quote = screen.getByText('a quote');
 		expect(quote.closest('blockquote')).not.toBeNull();
 	});
 
-	test('renders fenced code block with language label', () => {
+	test('renders fenced code block with language label', async () => {
 		setup(<MarkdownMessage text={'```js\nconst x = 1;\n```'} />);
+		await screen.findByText('const');
 		expect(screen.getByText('js')).toBeVisible();
 		expect(screen.getByLabelText('Copy code')).toBeInTheDocument();
+	});
+
+	test('long code lines scroll instead of wrapping', () => {
+		setup(<MarkdownMessage text={'```\nconst x = 1;\n```'} />);
+		expect(screen.getByText('const x = 1;').closest('pre')).toHaveStyle({
+			whiteSpace: 'pre',
+			overflowX: 'auto'
+		});
+	});
+
+	test('colours the code of a known language', async () => {
+		const { container } = setup(<MarkdownMessage text={"```ts\nconst x = 'a';\n```"} />);
+		expect(await screen.findByText('const')).toHaveClass('hljs-keyword');
+		expect(screen.getByText("'a'")).toHaveClass('hljs-string');
+		expect(container.querySelector('pre')).toHaveTextContent("const x = 'a';");
+	});
+
+	test('nested tokens keep every class and the whole text', async () => {
+		const code = "s = f'a {b} c'";
+		const { container } = setup(<MarkdownMessage text={`\`\`\`python\n${code}\n\`\`\``} />);
+		expect(await screen.findByText('{b}')).toHaveClass('hljs-subst');
+		expect(container.querySelector('pre')).toHaveTextContent(code);
+	});
+
+	test.each(['', 'nosuchlanguage', 'constructor'])(
+		'code with language "%s" stays plain',
+		async (language) => {
+			const { container } = setup(
+				<MarkdownMessage text={`\`\`\`${language}\nconst x = 1;\n\`\`\``} />
+			);
+			await act(async () => {
+				await import('./highlighter');
+			});
+			expect(container.querySelector('pre span')).toBeNull();
+			expect(screen.getByText('const x = 1;')).toBeVisible();
+		}
+	);
+
+	test('HTML in the code is shown and not interpreted', async () => {
+		const code = '<img src="x" onerror="alert(1)">';
+		const { container } = setup(<MarkdownMessage text={`\`\`\`html\n${code}\n\`\`\``} />);
+		expect(await screen.findByText('img')).toHaveClass('hljs-name');
+		expect(container.querySelector('img')).toBeNull();
+		expect(container.querySelector('pre')).toHaveTextContent(code);
+	});
+
+	test('the code block follows the theme of the shell', () => {
+		const { container, unmount } = setup(<MarkdownMessage text={'```\nx\n```'} />);
+		expect(container.querySelector('pre')?.parentElement).toHaveStyle({
+			background: LIGHT_CODE_COLORS.background
+		});
+		unmount();
+		mockDarkReaderIsEnabled.mockReturnValue(true);
+		const { container: dark } = setup(<MarkdownMessage text={'```\nx\n```'} />);
+		expect(dark.querySelector('pre')?.parentElement).toHaveStyle({
+			background: DARK_CODE_COLORS.background
+		});
 	});
 
 	test('renders code block without language shows code label', () => {
@@ -149,9 +219,9 @@ describe('MarkdownMessage', () => {
 		expect(screen.getByText(/--/)).toBeVisible();
 	});
 
-	test('does not escape markdown markers inside a fenced code block', () => {
+	test('does not escape markdown markers inside a fenced code block', async () => {
 		setup(<MarkdownMessage text={'```python\n# commento importante\nvalore = 1\n```'} />);
-		expect(screen.getByText(/# commento importante/)).toBeVisible();
+		expect(await screen.findByText('# commento importante')).toBeVisible();
 		expect(screen.queryByText(/\\# commento importante/)).toBeNull();
 	});
 
@@ -214,5 +284,36 @@ describe('MarkdownMessage', () => {
 	test('code block has copy button', () => {
 		setup(<MarkdownMessage text={'```\nhello\nworld\n```'} />);
 		expect(screen.getByLabelText('Copy code')).toBeInTheDocument();
+	});
+
+	test('a code block opens in a read-only editor', async () => {
+		const editor = { setLanguage: vi.fn(), setDarkTheme: vi.fn(), dispose: vi.fn() };
+		vi.mocked(createCodeEditor).mockReturnValue(editor);
+		const onParentClick = vi.fn();
+		const { user } = setup(
+			// eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+			<div onClick={onParentClick}>
+				<MarkdownMessage text={'```py\nprint(1)\n```'} />
+			</div>
+		);
+		await user.click(screen.getByLabelText('Open'));
+		await waitFor(() => expect(createCodeEditor).toHaveBeenCalled());
+		expect(vi.mocked(createCodeEditor).mock.lastCall?.[1]).toMatchObject({
+			code: 'print(1)',
+			readOnly: true
+		});
+		expect(editor.setLanguage).toHaveBeenLastCalledWith('py');
+		expect(screen.queryByRole('button', { name: /^send$/i })).not.toBeInTheDocument();
+
+		await user.click(screen.getByTestId('codeEditor'));
+		await user.click(screen.getByTestId('icon: Close'));
+		expect(editor.dispose).toHaveBeenCalledTimes(1);
+		expect(onParentClick).not.toHaveBeenCalled();
+	});
+
+	test('a code block has no open button on a mobile browser', () => {
+		vi.spyOn(BrowserUtils, 'isMobile').mockReturnValue(true);
+		setup(<MarkdownMessage text={'```\na\n```'} />);
+		expect(screen.queryByLabelText('Open')).not.toBeInTheDocument();
 	});
 });

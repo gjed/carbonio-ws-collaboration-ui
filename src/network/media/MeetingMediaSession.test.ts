@@ -10,7 +10,8 @@ import {
 	DisconnectReason,
 	RoomEvent,
 	RoomOptions,
-	Track
+	Track,
+	TrackPublishOptions
 } from 'livekit-client';
 import { noop, sum } from 'lodash';
 
@@ -1229,6 +1230,28 @@ describe('MeetingMediaSession', () => {
 			expect(ownCallState()?.screen).toBe(true);
 		});
 
+		test('the browser is told to keep the details of the screen, also when it is published again', async () => {
+			screenTrack.contentHint = '';
+			const created = await connectedSession();
+			const publishedHints: string[] = [];
+			const { publishTrack } = room.localParticipant;
+			const publish = publishTrack.getMockImplementation() as (
+				track: MockLocalTrack,
+				options: TrackPublishOptions
+			) => Promise<unknown>;
+			publishTrack.mockImplementation((track: MockLocalTrack, options: TrackPublishOptions) => {
+				if (options.source === Track.Source.ScreenShare) {
+					publishedHints.push(track.mediaStreamTrack.contentHint);
+				}
+				return publish(track, options);
+			});
+			await created.startScreenShare();
+			expect(publishedHints).toEqual(['detail']);
+			await room.localParticipant.unpublishTrack(localTrack(STREAM_TYPE.SCREEN)!, false);
+			await loseConnectionAndRetry();
+			await vi.waitFor(() => expect(publishedHints).toEqual(['detail', 'detail']));
+		});
+
 		test('stopScreenShare unpublishes the screen and shows the own screen off', async () => {
 			const created = await connectedSession();
 			await created.startScreenShare();
@@ -1557,21 +1580,37 @@ describe('MeetingMediaSession', () => {
 			expect(mockPlayAudio).toHaveBeenCalledOnce();
 		});
 
-		test('a screen share that starts during the meeting is pinned', async () => {
+		const publishRemoteScreen = (): void => {
+			const publication = createMockPublication(Track.Source.ScreenShare);
+			room.emit(
+				RoomEvent.TrackPublished,
+				publication,
+				createMockParticipant(remoteUserId, false, { publications: [publication] })
+			);
+		};
+
+		test('a screen share that starts during the meeting is pinned automatically', async () => {
 			useStore.getState().meetingConnection(meetingId);
 			onTestFinished(() => useStore.getState().meetingDisconnection(meetingId));
 			await connectedSession();
-			const participant = createMockParticipant(remoteUserId, false, {
-				publications: [createMockPublication(Track.Source.ScreenShare)]
-			});
-			room.emit(
-				RoomEvent.TrackPublished,
-				createMockPublication(Track.Source.ScreenShare),
-				participant
-			);
+			publishRemoteScreen();
 			expect(useStore.getState().activeMeeting?.pinnedTile).toMatchObject({
 				userId: remoteUserId,
-				type: STREAM_TYPE.SCREEN
+				type: STREAM_TYPE.SCREEN,
+				isAutomatic: true
+			});
+		});
+
+		test('a screen share that starts during the meeting does not replace a tile pinned by the user', async () => {
+			useStore.getState().meetingConnection(meetingId);
+			onTestFinished(() => useStore.getState().meetingDisconnection(meetingId));
+			await connectedSession();
+			useStore.getState().setPinnedTile({ userId: myUserId, type: STREAM_TYPE.VIDEO });
+			publishRemoteScreen();
+			expect(media()?.participants[remoteUserId]?.screen).toBe(true);
+			expect(useStore.getState().activeMeeting?.pinnedTile).toMatchObject({
+				userId: myUserId,
+				type: STREAM_TYPE.VIDEO
 			});
 		});
 

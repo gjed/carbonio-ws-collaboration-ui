@@ -27,6 +27,7 @@ import { debounce, forEach, throttle } from 'lodash';
 import { useTranslation } from 'react-i18next';
 
 import AttachmentSelector from './AttachmentSelector';
+import CodeSnippetSelector from './CodeSnippetSelector';
 import DeleteMessageModal from './DeleteMessageModal';
 import EmojiSelector from './EmojiSelector';
 import MessageArea from './MessageArea';
@@ -52,6 +53,7 @@ import { MessageType, TextMessage } from '../../../../types/store/ChatsRegistryT
 import { getImageSize, isAttachmentImage } from '../../../../utils/attachmentUtils';
 import { BrowserUtils } from '../../../../utils/BrowserUtils';
 import { canPerformAction } from '../../../../utils/MessageActionsUtils';
+import { endsInsideFence } from '../messageBubbles/markdownLite';
 
 type ConversationMessageComposerProps = {
 	roomId: string;
@@ -278,6 +280,17 @@ const MessageComposer: React.FC<ConversationMessageComposerProps> = ({
 		[roomId, unsetReferenceMessage]
 	);
 
+	const sendText = useCallback(
+		(message: string): void => {
+			if (referenceMessage && completeReferenceMessage?.type === MessageType.TEXT_MSG) {
+				actionToPerformBasedOnType(referenceMessage, message, completeReferenceMessage);
+			} else {
+				xmppClient.sendChatMessage(roomId, message);
+			}
+		},
+		[roomId, referenceMessage, completeReferenceMessage, actionToPerformBasedOnType]
+	);
+
 	const sendMessage = useCallback((): void => {
 		sendStopWriting();
 		const message = textMessage.trim();
@@ -309,24 +322,13 @@ const MessageComposer: React.FC<ConversationMessageComposerProps> = ({
 					setDraftMessage(roomId, message);
 					setIsUploading(false);
 				});
-		} else if (referenceMessage && completeReferenceMessage?.type === MessageType.TEXT_MSG) {
-			actionToPerformBasedOnType(referenceMessage, message, completeReferenceMessage);
-			setDraftMessage(roomId);
-			setTextMessage('');
 		} else {
-			xmppClient.sendChatMessage(roomId, message);
+			sendText(message);
 			setDraftMessage(roomId);
 			setTextMessage('');
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [
-		roomId,
-		textMessage,
-		sendStopWriting,
-		referenceMessage,
-		completeReferenceMessage,
-		filesToUploadArray
-	]);
+	}, [roomId, textMessage, sendStopWriting, sendText, referenceMessage, filesToUploadArray]);
 
 	// Set focus on input after closing DeleteMessageModal
 	useEffect(() => {
@@ -381,10 +383,20 @@ const MessageComposer: React.FC<ConversationMessageComposerProps> = ({
 
 	const handleKeyDown = useCallback(
 		(e: KeyboardEvent) => {
+			const input = messageInputRef.current;
+			const isInFence = !!input && endsInsideFence(input.value.slice(0, input.selectionStart));
+			// Shift+Tab still leaves the field
+			if (isInFence && e.key === 'Tab' && !e.shiftKey) {
+				e.preventDefault();
+				input.setRangeText('\t', input.selectionStart, input.selectionEnd, 'end');
+				// React would miss the change if the next key undid it
+				input.dispatchEvent(new Event('input', { bubbles: true }));
+			}
 			if (
 				!sendDisabled &&
 				e.key === 'Enter' &&
 				!e.shiftKey &&
+				(!isInFence || e.ctrlKey || e.metaKey) &&
 				(!carbonioLanguage || !IME_LANGUAGES.includes(carbonioLanguage))
 			) {
 				e.preventDefault();
@@ -488,6 +500,11 @@ const MessageComposer: React.FC<ConversationMessageComposerProps> = ({
 			padding={{ all: 'small' }}
 		>
 			<EmojiSelector messageInputRef={messageInputRef} setMessage={setTextMessage} />
+			{!isUploading &&
+				!filesToUploadArray?.length &&
+				referenceMessage?.actionType !== messageActionType.EDIT && (
+					<CodeSnippetSelector key={roomId} roomId={roomId} sendText={sendText} />
+				)}
 			<MessageArea
 				roomId={roomId}
 				textareaRef={messageInputRef}

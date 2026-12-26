@@ -4,40 +4,50 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import React, { ReactElement, useRef, useMemo, useCallback, useEffect, useContext } from 'react';
+import React, { ReactElement, useCallback, useEffect, useContext, useMemo, useRef } from 'react';
 
 import styled from '@emotion/styled';
 import { Button, Container, Tooltip } from '@zextras/carbonio-design-system';
-import { concat } from 'lodash';
+import { compact, concat, filter, map, unionBy } from 'lodash';
 import { useTranslation } from 'react-i18next';
 
+import ScreensStage from './ScreensStage';
 import TilesBar from './TilesBar';
-import useContainerDimensions from '../../../hooks/useContainerDimensions';
+import { IDLE_CHROME_ATTRIBUTE, useIsChromeVisible } from '../../../hooks/useIdleChrome';
+import usePiPWindow from '../../../hooks/usePipWindow';
+import useScreensStage from '../../../hooks/useScreensStage';
 import useTilesOrder from '../../../hooks/useTilesOrder';
 import { getMeetingCarouselVisibility } from '../../../store/selectors/ActiveMeetingSelectors';
 import useStore from '../../../store/Store';
-import { STREAM_TYPE, Subscription } from '../../../types/store/ActiveMeetingTypes';
-import { calcScaleDivisor } from '../../../utils/styleUtils';
+import { STREAM_TYPE } from '../../../types/store/ActiveMeetingTypes';
+import { fadeWhenIdle } from '../../../utils/styleUtils';
 import { RouterContext } from '../../contexts/routerContext';
 import { MeetingViewProps } from '../../views/MeetingSkeleton';
 import Tile from '../tile/Tile';
 import WhoIsSpeaking from '../whoIsSpeaking/WhoIsSpeaking';
+
+const MainContainer = styled(Container)`
+	position: relative;
+`;
 
 const CustomContainer = styled(Container)`
 	overflow: hidden;
 	position: relative;
 `;
 
-const CinemaContainer = styled(Container)`
+// The open strip lies over the main area, so the stage has to end before it: same width as CarouselContainer
+const CinemaContainer = styled(Container)<{ $hasStripSpace: boolean }>`
 	min-width: 18.75rem;
-	padding: 3.25rem;
+	${({ $hasStripSpace }): string | false =>
+		$hasStripSpace && 'padding-right: clamp(10.375rem, 35%, 18.75rem);'}
 `;
 
-const CarouselContainer = styled(Container)`
-	position: relative;
-	transition:
-		width 0.3s ease,
-		min-width 0.3s ease;
+const CarouselContainer = styled(Container)<{ $isVisible: boolean }>`
+	position: absolute;
+	top: 0;
+	right: 0;
+	z-index: 10;
+	${fadeWhenIdle}
 `;
 
 const ChangeSidebarStatusButton = styled.div`
@@ -55,6 +65,7 @@ const SidebarButton = styled(Button)`
 const CinemaMode = ({ children }: MeetingViewProps): ReactElement => {
 	const { meetingId } = useContext(RouterContext);
 
+	const isChromeVisible = useIsChromeVisible();
 	const carouselIsVisible = useStore(getMeetingCarouselVisibility);
 	const setIsCarouselVisible = useStore((store) => store.setIsCarouseVisible);
 	const setUpdateSubscription = useStore((store) => store.setUpdateSubscription);
@@ -69,20 +80,35 @@ const CinemaMode = ({ children }: MeetingViewProps): ReactElement => {
 		'Expand participants list'
 	);
 
-	const cinemaModeRef = useRef<null | HTMLDivElement>(null);
-
+	const cinemaContainerRef = useRef<HTMLDivElement>(null);
 	const { centralTile, carouselTiles } = useTilesOrder(meetingId!);
-	const cinemaModeDimensions = useContainerDimensions(cinemaModeRef);
+	const stage = useScreensStage(meetingId!, cinemaContainerRef);
+	const stageScreens = stage?.screens;
 
-	const centralTileWidth = useMemo(() => {
-		const tileHeight = (cinemaModeDimensions.width / 16) * 9;
-		let tileWidth;
-		tileWidth = cinemaModeDimensions.width;
-		if (tileHeight >= cinemaModeDimensions.height) {
-			tileWidth = (cinemaModeDimensions.height / 9) * 16;
-		}
-		return `${tileWidth / calcScaleDivisor()}rem`;
-	}, [cinemaModeDimensions]);
+	const mainTiles = useMemo(
+		() => stageScreens ?? compact([centralTile]),
+		[centralTile, stageScreens]
+	);
+	// The picture-in-picture window shows the central tile, which can be on another page of the stage
+	const { pipWindow } = usePiPWindow();
+	const subscribedTiles = useMemo(
+		() =>
+			pipWindow
+				? unionBy(mainTiles, compact([centralTile]), ({ userId, type }) => `${userId}-${type}`)
+				: mainTiles,
+		[centralTile, mainTiles, pipWindow]
+	);
+	const hasStage = !!stage;
+	const stripTiles = useMemo(
+		() =>
+			hasStage
+				? filter(
+						compact([centralTile, ...carouselTiles]),
+						(tile) => tile.type !== STREAM_TYPE.SCREEN
+					)
+				: carouselTiles,
+		[carouselTiles, centralTile, hasStage]
+	);
 
 	const toggleCarousel = useCallback(() => {
 		setIsCarouselVisible(!carouselIsVisible);
@@ -90,30 +116,43 @@ const CinemaMode = ({ children }: MeetingViewProps): ReactElement => {
 
 	useEffect(() => {
 		if (!carouselIsVisible) {
-			const subscription: Subscription = { userId: centralTile.userId, type: centralTile.type };
-			setUpdateSubscription(meetingId!, [subscription]);
+			setUpdateSubscription(
+				meetingId!,
+				map(subscribedTiles, ({ userId, type }) => ({ userId, type }))
+			);
 		}
-	}, [carouselIsVisible, centralTile, meetingId, setUpdateSubscription]);
+	}, [carouselIsVisible, meetingId, setUpdateSubscription, subscribedTiles]);
 
 	return (
-		<Container orientation="horizontal">
-			<CustomContainer ref={cinemaModeRef} padding={{ vertical: '3.25rem' }}>
-				{!carouselIsVisible && <WhoIsSpeaking visibleTiles={[centralTile]} />}
-				<WhoIsSpeaking visibleTiles={concat(carouselTiles, centralTile)} />
-				<CinemaContainer data-testid="cinemaModeView" width={centralTileWidth} height="fit">
-					<Tile
-						userId={centralTile?.userId}
-						meetingId={meetingId}
-						isScreenShare={centralTile?.type === STREAM_TYPE.SCREEN}
-					/>
+		<MainContainer orientation="horizontal">
+			<CustomContainer>
+				{!(carouselIsVisible && isChromeVisible) && <WhoIsSpeaking visibleTiles={mainTiles} />}
+				<WhoIsSpeaking visibleTiles={concat(stripTiles, mainTiles)} />
+				<CinemaContainer
+					data-testid="cinemaModeView"
+					ref={cinemaContainerRef}
+					$hasStripSpace={hasStage && !!carouselIsVisible}
+				>
+					{stage ? (
+						<ScreensStage meetingId={meetingId!} {...stage} />
+					) : (
+						<Tile
+							userId={centralTile?.userId}
+							meetingId={meetingId}
+							isScreenShare={centralTile?.type === STREAM_TYPE.SCREEN}
+							fill
+						/>
+					)}
 				</CinemaContainer>
 				{children}
 			</CustomContainer>
 			<CarouselContainer
-				background={'gray0'}
 				width={carouselIsVisible ? '35%' : '0'}
 				minWidth={carouselIsVisible ? '10.375rem' : '0'}
 				maxWidth="18.75rem"
+				data-testid="participantStrip"
+				$isVisible={isChromeVisible}
+				{...IDLE_CHROME_ATTRIBUTE}
 			>
 				<ChangeSidebarStatusButton>
 					<Tooltip
@@ -129,9 +168,15 @@ const CinemaMode = ({ children }: MeetingViewProps): ReactElement => {
 						/>
 					</Tooltip>
 				</ChangeSidebarStatusButton>
-				{carouselIsVisible && <TilesBar carouselTiles={carouselTiles} centralTile={centralTile} />}
+				{carouselIsVisible && (
+					<TilesBar
+						carouselTiles={stripTiles}
+						mainTiles={mainTiles}
+						subscribedTiles={subscribedTiles}
+					/>
+				)}
 			</CarouselContainer>
-		</Container>
+		</MainContainer>
 	);
 };
 

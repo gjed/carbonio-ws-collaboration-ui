@@ -4,12 +4,13 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { getNumberOfScreens } from './MeetingSelectors';
 import MeetingMediaSession from '../../network/media/MeetingMediaSession';
 import {
 	MeetingAccordionType,
 	MeetingChatVisibility,
 	MeetingViewType,
-	TileData,
+	PinnedTile,
 	VirtualBackgroundType
 } from '../../types/store/ActiveMeetingTypes';
 import { RootStore } from '../../types/store/StoreTypes';
@@ -54,8 +55,14 @@ export const getLocalStreamVideo = (store: RootStore): MediaStream | undefined =
 export const getMeetingCarouselVisibility = (store: RootStore): boolean =>
 	!!store.activeMeeting?.isCarouselVisible;
 
-export const getPinnedTile = (store: RootStore): TileData | undefined =>
+export const getPinnedTile = (store: RootStore): PinnedTile | undefined =>
 	store.activeMeeting?.pinnedTile;
+
+// The stage shows all the shared screens together, unless the user chose a tile to look at
+export const getHasScreensStage = (store: RootStore, meetingId: string): boolean => {
+	const pinnedTile = getPinnedTile(store);
+	return getNumberOfScreens(store, meetingId) > 1 && (!pinnedTile || !!pinnedTile.isAutomatic);
+};
 
 export const getBackgroundImage = (store: RootStore): VirtualBackgroundType =>
 	store.activeMeeting?.virtualBackground.backgroundImage ?? VirtualBackgroundType.NONE;

@@ -38,6 +38,7 @@ const BubbleContainer = styled(Container)<{
 	margin-top: 0.25rem;
 	margin-bottom: 0.25rem;
 	${({ $messageAttachment }): string | false => !$messageAttachment && 'width: fit-content;'};
+	max-width: 100%;
 	box-shadow: 0 0 0.625rem rgba(0, 0, 0, 0.3);
 	border-radius: 0 0.25rem 0.25rem 0;
 	cursor: pointer;
@@ -185,7 +186,8 @@ const MeetingBubble: FC<MeetingBubbleProps> = ({ messageId, handleBubbleRemove }
 					<Padding bottom="0.5rem" />
 				</>
 			)}
-			<TextContentBubble textContent={messageText} />
+			{/* the bubble expires, and a dialog opened from it would close with it */}
+			<TextContentBubble textContent={messageText} hideOpenCode />
 			<BubbleFooter
 				message={message}
 				isMyMessage={false}

@@ -27,6 +27,13 @@ export function calcAvatarMeetingColor(fromColor: string): string {
 	return toColorString(highlightRegular);
 }
 
+// The visibility removes the hidden element from the focus order. It changes without delay when the
+// element appears, so the element can be focused right away.
+export const fadeWhenIdle = ({ $isVisible }: { $isVisible: boolean }): string =>
+	$isVisible
+		? 'opacity: 1; visibility: visible; transition: opacity 200ms linear;'
+		: 'opacity: 0; visibility: hidden; transition: opacity 200ms linear, visibility 0s linear 200ms;';
+
 export const calcScaleDivisor = (): number => {
 	const localStorage = window.parent.localStorage.getItem('settings');
 	if (localStorage) {

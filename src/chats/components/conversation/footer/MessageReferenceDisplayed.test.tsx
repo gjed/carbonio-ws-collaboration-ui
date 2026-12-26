@@ -148,6 +148,27 @@ describe('Message reference displayed', () => {
 		expect(message).toBeInTheDocument();
 	});
 
+	test('Display the reference message without Markdown markers', () => {
+		const message = createMockTextMessage({
+			roomId: mockedRoom.id,
+			from: user1.id,
+			text: 'use **`npm test`** first'
+		});
+		useStore.getState().newMessage(message);
+		setup(
+			<MessageReferenceDisplayed
+				referenceMessage={{
+					roomId: mockedRoom.id,
+					messageId: message.id,
+					senderId: message.from,
+					stanzaId: message.stanzaId,
+					actionType: messageActionType.REPLY
+				}}
+			/>
+		);
+		expect(screen.getByText('use npm test first')).toBeVisible();
+	});
+
 	test('Reference message is a forwarded message', async () => {
 		useStore.getState().newMessage(forwardedTextMessage);
 

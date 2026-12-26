@@ -578,6 +578,8 @@ export default class MeetingMediaSession {
 				return;
 			}
 			const mediaStreamTrack = firstTrack(stream, 'video');
+			// Lose frame rate before resolution, so the text stays readable when the viewers zoom
+			mediaStreamTrack.contentHint = 'detail';
 			const track = new LocalVideoTrack(mediaStreamTrack, undefined, true);
 			mediaStreamTrack.addEventListener('ended', () => {
 				if (this.screenTrack === track) this.stopScreenShare().catch(() => undefined);
@@ -852,7 +854,7 @@ export default class MeetingMediaSession {
 	): void {
 		if (next.screen && !previous?.screen) {
 			sendAudioFeedback(MeetingSoundFeedback.MEETING_SCREENSHARE_NOTIFICATION);
-			useStore.getState().setPinnedTile({ userId, type: STREAM_TYPE.SCREEN });
+			useStore.getState().pinNewScreen(userId);
 		}
 		if (next.handRaisedAt && !previous?.handRaisedAt) {
 			sendCustomEvent({

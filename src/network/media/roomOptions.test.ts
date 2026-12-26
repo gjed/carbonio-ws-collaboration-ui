@@ -19,7 +19,7 @@ describe('LiveKit room options', () => {
 				backupCodec: false,
 				simulcast: true,
 				red: false,
-				screenShareEncoding: ScreenSharePresets.h1080fps15.encoding
+				screenShareEncoding: ScreenSharePresets.original.encoding
 			})
 		);
 	});

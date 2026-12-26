@@ -15,7 +15,7 @@ import {
 	MeetingBe,
 	MeetingType
 } from '../../types/network/models/meetingBeTypes';
-import { MediaIntent } from '../../types/store/ActiveMeetingTypes';
+import { MediaIntent, MeetingAccordionType } from '../../types/store/ActiveMeetingTypes';
 import { RoomType } from '../../types/store/RoomTypes';
 import { UserType } from '../../types/store/UserTypes';
 import { BrowserUtils } from '../../utils/BrowserUtils';
@@ -80,7 +80,14 @@ export const joinMeeting = (
 							room?.members,
 							(member) => member.userId === useStore.getState().session.id && member.owner
 						);
-						if (iAmOwner) getWaitingList(meetingId);
+						if (iAmOwner) {
+							getWaitingList(meetingId).then(({ users }) => {
+								// Nothing else tells the moderator about the users who were already waiting
+								if (users.length > 0) {
+									useStore.getState().setMeetingSidebarStatus(MeetingAccordionType.GENERAL, true);
+								}
+							});
+						}
 					}
 					return resp;
 				});

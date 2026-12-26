@@ -16,6 +16,7 @@ import MeetingParticipantsAccordion from './ParticipantsAccordion/MeetingPartici
 import RaiseHandAccordion from './raiseHandAccordion/RaiseHandAccordion';
 import RecordingAccordion from './recordingAccordion/RecordingAccordion';
 import WaitingListAccordion from './waitingListAccordion/WaitingListAccordion';
+import { IDLE_CHROME_ATTRIBUTE, useIsChromeVisible } from '../../../hooks/useIdleChrome';
 import {
 	getMeetingChatVisibility,
 	getMeetingSidebarStatus
@@ -32,6 +33,7 @@ import {
 	MeetingChatVisibility
 } from '../../../types/store/ActiveMeetingTypes';
 import { RoomType } from '../../../types/store/RoomTypes';
+import { fadeWhenIdle } from '../../../utils/styleUtils';
 import BubblesWrapper from '../bubblesWrapper/BubblesWrapper';
 import VisualEffectsAccordion from './visualEffectsAccordion/VisualEffectsAccordion';
 import { getIsUserGuest } from '../../../store/selectors/UsersSelectors';
@@ -44,11 +46,12 @@ const SidebarContainer = styled(Container)`
 		min-width 0.3s ease;
 `;
 
-const ChangeSidebarStatusButton = styled.div`
+const ChangeSidebarStatusButton = styled.div<{ $isVisible: boolean }>`
 	position: absolute;
-	right: calc(-1rem - 2.25rem);
+	right: -2.25rem;
 	top: calc(50% - (15.09375rem / 2));
-	z-index: 1;
+	z-index: 39;
+	${fadeWhenIdle}
 `;
 
 const SidebarButton = styled(Button)`
@@ -64,6 +67,10 @@ const AccordionContainer = styled(Container)`
 	}
 `;
 
+// The open accordions set their own visibility, so a hidden parent does not keep the keyboard out of them.
+// React 18 does not know the attribute and wants a string.
+const INERT_ATTRIBUTE = { inert: '' };
+
 const MeetingSidebar = (): ReactElement => {
 	const { meetingId } = useContext(RouterContext);
 
@@ -71,6 +78,7 @@ const MeetingSidebar = (): ReactElement => {
 	const collapseSidebarLabel = t('tooltip.collapseSidebar', 'Collapse sidebar');
 	const expandSidebarLabel = t('tooltip.expandSidebar', 'Expand sidebar');
 
+	const isChromeVisible = useIsChromeVisible();
 	const myUserId = useStore(getUserId);
 
 	const roomId = useStore((store) => getRoomIdByMeetingId(store, meetingId!));
@@ -116,7 +124,13 @@ const MeetingSidebar = (): ReactElement => {
 			mainAlignment="flex-end"
 			data-testid="meeting_sidebar"
 		>
-			<Container height="100%" mainAlignment="space-between" style={{ overflow: 'hidden' }}>
+			<Container
+				height="100%"
+				mainAlignment="space-between"
+				style={{ overflow: 'hidden', visibility: sidebarIsVisible ? 'visible' : 'hidden' }}
+				data-testid="meeting_sidebar_content"
+				{...(!sidebarIsVisible && INERT_ATTRIBUTE)}
+			>
 				<Container
 					height="fit"
 					maxHeight={meetingChatVisibility === MeetingChatVisibility.OPEN ? '50%' : 'fill'}
@@ -133,7 +147,7 @@ const MeetingSidebar = (): ReactElement => {
 				</Container>
 				<MeetingConversationAccordion roomId={roomId ?? ''} />
 			</Container>
-			<ChangeSidebarStatusButton>
+			<ChangeSidebarStatusButton $isVisible={isChromeVisible} {...IDLE_CHROME_ATTRIBUTE}>
 				<Tooltip
 					label={sidebarIsVisible ? collapseSidebarLabel : expandSidebarLabel}
 					placement="right"

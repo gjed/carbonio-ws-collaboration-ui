@@ -8,13 +8,17 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import styled from '@emotion/styled';
 import { Container, Shimmer } from '@zextras/carbonio-design-system';
+import { useTranslation } from 'react-i18next';
 
 import TileAvatarComponent from './TileAvatarComponent';
 import TileHoverContainer, { HoverContainer } from './TileHoverContainer';
 import TileUserInfo from './TileUserInfo';
+import TileZoomControls from './TileZoomControls';
+import useContainerDimensions from '../../../hooks/useContainerDimensions';
 import { useMediaTrack } from '../../../hooks/useMediaTrack';
 import useMuteForAll from '../../../hooks/useMuteForAll';
 import usePinnedTile from '../../../hooks/usePinnedTile';
+import useZoomPan from '../../../hooks/useZoomPan';
 import {
 	getParticipantAudioStatus,
 	getParticipantVideoStatus,
@@ -24,6 +28,12 @@ import {
 import useStore from '../../../store/Store';
 import { Z_INDEX_RANK } from '../../../types/generics';
 import { STREAM_TYPE } from '../../../types/store/ActiveMeetingTypes';
+import { isCloseToWidescreen } from '../../../utils/MeetingsUtils';
+import { MIN_SCALE } from '../../../utils/zoomUtils';
+
+const SCREEN_MAX_SCALE = 4;
+// Cameras are sent at 720p at most, a bigger zoom would only show the blur
+const CAMERA_MAX_SCALE = 2;
 
 type modalTileProps = {
 	streamRef: React.MutableRefObject<HTMLVideoElement | null>;
@@ -38,28 +48,54 @@ type TileProps = {
 	isScreenShare?: boolean;
 	modalProps?: modalTileProps;
 	isPip?: boolean;
+	// Take the whole container instead of a 16:9 box with rounded corners, and allow to zoom the video
+	fill?: boolean;
 };
 
 const CustomTile = styled(Container)<{
-	$isTalking: boolean;
 	$isHovering: boolean;
 	$isPip: boolean;
-	$isHandRaised: boolean;
+	$fill: boolean;
+	$isZoomable: boolean;
+	$isZoomed: boolean;
 }>`
 	position: relative;
-	aspect-ratio: 16/9;
-	height: auto;
+	${({ $fill }): string =>
+		$fill ? 'height: 100%;' : 'aspect-ratio: 16/9; height: auto; border-radius: 0.5rem;'}
 	min-width: 9.375rem;
-	border-radius: 0.5rem;
-	${({ $isTalking, $isPip, theme }): string | false =>
-		!$isPip && $isTalking && `outline: 0.125rem solid ${theme.palette.success.regular};`}
-	${({ $isHandRaised, $isPip, theme }): string | false =>
-		!$isPip && $isHandRaised && `outline: 0.125rem solid ${theme.palette.warning.regular};`}
 	&:hover {
 		${HoverContainer} {
 			opacity: ${({ $isHovering, $isPip }): number => (!$isPip && $isHovering ? 1 : 0)};
+			${({ $fill }): string | false => $fill && 'background: none;'}
 		}
 	}
+	${({ $isZoomable }): string | false =>
+		$isZoomable && 'overflow: hidden; touch-action: none; user-select: none;'}
+	${({ $isZoomed }): string | false => $isZoomed && 'cursor: grab;'}
+	&:focus {
+		outline: none;
+	}
+	&:focus-visible::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border: 0.125rem solid ${({ theme }): string => theme.palette.primary.regular};
+		pointer-events: none;
+		z-index: ${Z_INDEX_RANK.TILE_HOVER};
+	}
+`;
+
+// Drawn inside the tile and above the video, so it is not clipped when the tile touches the window edge
+const TileOutline = styled.div<{ $isHandRaised: boolean }>`
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	outline: 0.125rem solid
+		${({ $isHandRaised, theme }): string =>
+			$isHandRaised ? theme.palette.warning.regular : theme.palette.success.regular};
+	outline-offset: -0.125rem;
+	pointer-events: none;
+	z-index: ${Z_INDEX_RANK.TILE_INFO};
 `;
 
 const CustomShimmer = styled(Shimmer.Logo)`
@@ -69,23 +105,35 @@ const CustomShimmer = styled(Shimmer.Logo)`
 `;
 
 const CustomContainer = styled(Container)`
-	aspect-ratio: 16/9;
 	position: absolute;
 `;
 
 const VideoEl = styled.video<{
-	$isScreenShare: boolean;
-	$isPortrait: boolean;
+	$cover: boolean;
+	$fill: boolean;
 }>`
-	${({ $isScreenShare, $isPortrait }): string | false =>
-		!$isScreenShare && !$isPortrait && 'object-fit: cover;'}
-	aspect-ratio: 16/9;
-	width: inherit;
-	border-radius: 0.5rem;
+	object-fit: ${({ $cover }): string => ($cover ? 'cover' : 'contain')};
+	${({ $fill }): string =>
+		$fill
+			? 'width: 100%; height: 100%; min-height: 0;'
+			: 'aspect-ratio: 16/9; width: inherit; border-radius: 0.5rem;'}
 	z-index: ${Z_INDEX_RANK.TILE_VIDEO};
 `;
 
-const Tile: React.FC<TileProps> = ({ userId, meetingId, isScreenShare, modalProps, isPip }) => {
+const Tile: React.FC<TileProps> = ({
+	userId,
+	meetingId,
+	isScreenShare,
+	modalProps,
+	isPip,
+	fill = false
+}) => {
+	const [t] = useTranslation();
+	const zoomableTileLabel = t(
+		'meeting.zoom.tile',
+		'Video. Press plus or minus to zoom, zero to reset the zoom and the arrows to move'
+	);
+
 	const audioStatus = useStore((store) => getParticipantAudioStatus(store, meetingId, userId));
 	const videoStatus = useStore((store) => getParticipantVideoStatus(store, meetingId, userId));
 	const userIsTalking = useStore((store) => getUserIsTalking(store, userId ?? ''));
@@ -104,7 +152,11 @@ const Tile: React.FC<TileProps> = ({ userId, meetingId, isScreenShare, modalProp
 	const hoverRef = useRef<HTMLDivElement>(null);
 	const timeout = useRef<NodeJS.Timeout>();
 
-	const { canUsePinFeature } = usePinnedTile(meetingId ?? '', userId ?? '', isScreenShare);
+	const { canUsePinFeature, isPinned } = usePinnedTile(
+		meetingId ?? '',
+		userId ?? '',
+		isScreenShare
+	);
 
 	const { muteForAllHasToAppear } = useMuteForAll(meetingId, userId);
 
@@ -121,6 +173,28 @@ const Tile: React.FC<TileProps> = ({ userId, meetingId, isScreenShare, modalProp
 		if (isScreenShare) return true;
 		return videoStatus;
 	}, [isScreenShare, modalProps, videoStatus]);
+
+	const tileDimensions = useContainerDimensions(hoverRef);
+	const coversTile =
+		!isScreenShare && !isPortraitVideo && (!fill || isCloseToWidescreen(tileDimensions));
+
+	const isZoomable = fill && !!videoStreamEnabled;
+	const { zoom, zoomIn, zoomOut, reset } = useZoomPan({
+		tileRef: hoverRef,
+		videoRef: streamRef,
+		enabled: isZoomable,
+		maxScale: isScreenShare ? SCREEN_MAX_SCALE : CAMERA_MAX_SCALE,
+		cover: coversTile
+	});
+	const isZoomed = zoom.scale > MIN_SCALE;
+
+	useEffect(() => reset(), [isScreenShare, reset, userId, mediaTrack?.track]);
+
+	useEffect(() => {
+		if (!isPinned) reset();
+	}, [isPinned, reset]);
+
+	const showOutline = !isPip && !isScreenShare && (userIsTalking || userHasHandRaised);
 
 	const showHoverContainer = useMemo(
 		() => !modalProps && !isPip && (canUsePinFeature || muteForAllHasToAppear),
@@ -185,12 +259,16 @@ const Tile: React.FC<TileProps> = ({ userId, meetingId, isScreenShare, modalProp
 			data-type={isScreenShare ? STREAM_TYPE.SCREEN : STREAM_TYPE.VIDEO}
 			data-talking={userIsTalking && !isScreenShare}
 			width="100%"
-			$isTalking={userIsTalking && !isScreenShare}
 			ref={hoverRef}
 			$isHovering={isHoovering}
 			$isPip={!!isPip}
-			$isHandRaised={userHasHandRaised && !isScreenShare}
+			$fill={fill}
+			$isZoomable={isZoomable}
+			$isZoomed={isZoomed}
+			{...(isZoomable && { tabIndex: 0, role: 'group', 'aria-label': zoomableTileLabel })}
+			borderRadius={fill ? 'none' : 'regular'}
 		>
+			{showOutline && <TileOutline data-testid="tile_outline" $isHandRaised={userHasHandRaised} />}
 			{showHoverContainer && (
 				<TileHoverContainer
 					meetingId={meetingId}
@@ -215,12 +293,20 @@ const Tile: React.FC<TileProps> = ({ userId, meetingId, isScreenShare, modalProp
 				muted={modalProps ? modalProps.streamMuted : true}
 				controls={false}
 				ref={modalProps ? modalProps.streamRef : streamRef}
-				$isScreenShare={!!isScreenShare}
-				$isPortrait={isPortraitVideo}
+				$cover={coversTile}
+				$fill={fill}
+				style={
+					isZoomed
+						? { transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})` }
+						: undefined
+				}
 				onLoadedData={handleLoadedData}
 			/>
+			{isZoomable && (
+				<TileZoomControls scale={zoom.scale} zoomIn={zoomIn} zoomOut={zoomOut} reset={reset} />
+			)}
 			{!videoStreamEnabled && (
-				<CustomContainer data-testid="avatar_box" height="fit">
+				<CustomContainer data-testid="avatar_box">
 					<TileAvatarComponent userId={userId} />
 				</CustomContainer>
 			)}
