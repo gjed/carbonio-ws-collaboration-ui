@@ -578,6 +578,8 @@ export default class MeetingMediaSession {
 				return;
 			}
 			const mediaStreamTrack = firstTrack(stream, 'video');
+			// Lose frame rate before resolution, so the text stays readable when the viewers zoom
+			mediaStreamTrack.contentHint = 'detail';
 			const track = new LocalVideoTrack(mediaStreamTrack, undefined, true);
 			mediaStreamTrack.addEventListener('ended', () => {
 				if (this.screenTrack === track) this.stopScreenShare().catch(() => undefined);
