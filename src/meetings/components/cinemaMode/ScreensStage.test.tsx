@@ -523,6 +523,28 @@ describe('Stage with the LiveKit session', () => {
 		expect(getMain()).toEqual(['user3']);
 	});
 
+	test('A full reconnect of a call of two keeps the camera chosen by the user', async () => {
+		await setupMeeting(2);
+		const liveKitRoom = await connectSession([1]);
+		await update((store) => store.setPinnedTile({ userId: userId(0), type: STREAM_TYPE.VIDEO }));
+		expect(getMain()).toEqual(['user0']);
+		await loseConnection(liveKitRoom);
+		expect(screen.getByTestId('faceToFaceModeView')).toBeInTheDocument();
+		await waitReconnection();
+		expect(getMain()).toEqual(['user0']);
+	});
+
+	test('The camera chosen in a call of two is released when the share is not back after a full reconnect', async () => {
+		await setupMeeting(2);
+		const liveKitRoom = await connectSession([1]);
+		await update((store) => store.setPinnedTile({ userId: userId(0), type: STREAM_TYPE.VIDEO }));
+		await loseConnection(liveKitRoom);
+		liveKitRoom.remoteParticipants.set(userId(1), createMockParticipant(userId(1)));
+		await waitReconnection();
+		expect(useStore.getState().activeMeeting?.pinnedTile).toBeUndefined();
+		expect(getView()).toBe(MeetingViewType.GRID);
+	});
+
 	test('A full reconnect keeps the grid chosen by the user', async () => {
 		await setupMeeting();
 		const liveKitRoom = await connectSession([1, 2]);

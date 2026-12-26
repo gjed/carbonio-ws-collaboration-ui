@@ -137,7 +137,11 @@ const useGeneralMeetingControls = (meetingId: string): void => {
 		) {
 			mustPinScreen.current = true;
 		}
-		if (size(tiles) < 3) {
+		// While the room reconnects the remote screens are missing, so a call of two only looks face to face
+		const canLosePin =
+			pinnedTile.type === STREAM_TYPE.SCREEN ||
+			mediaConnectionState !== MediaConnectionState.RECONNECTING;
+		if (size(tiles) < 3 && canLosePin) {
 			// Remove pin in face to face mode
 			setPinnedTile(undefined);
 		} else if (isDisappeared) {
