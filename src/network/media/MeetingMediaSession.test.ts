@@ -10,7 +10,8 @@ import {
 	DisconnectReason,
 	RoomEvent,
 	RoomOptions,
-	Track
+	Track,
+	TrackPublishOptions
 } from 'livekit-client';
 import { noop, sum } from 'lodash';
 
@@ -1227,6 +1228,28 @@ describe('MeetingMediaSession', () => {
 				{ source: Track.Source.ScreenShare, simulcast: false }
 			);
 			expect(ownCallState()?.screen).toBe(true);
+		});
+
+		test('the browser is told to keep the details of the screen, also when it is published again', async () => {
+			screenTrack.contentHint = '';
+			const created = await connectedSession();
+			const publishedHints: string[] = [];
+			const { publishTrack } = room.localParticipant;
+			const publish = publishTrack.getMockImplementation() as (
+				track: MockLocalTrack,
+				options: TrackPublishOptions
+			) => Promise<unknown>;
+			publishTrack.mockImplementation((track: MockLocalTrack, options: TrackPublishOptions) => {
+				if (options.source === Track.Source.ScreenShare) {
+					publishedHints.push(track.mediaStreamTrack.contentHint);
+				}
+				return publish(track, options);
+			});
+			await created.startScreenShare();
+			expect(publishedHints).toEqual(['detail']);
+			await room.localParticipant.unpublishTrack(localTrack(STREAM_TYPE.SCREEN)!, false);
+			await loseConnectionAndRetry();
+			await vi.waitFor(() => expect(publishedHints).toEqual(['detail', 'detail']));
 		});
 
 		test('stopScreenShare unpublishes the screen and shows the own screen off', async () => {
