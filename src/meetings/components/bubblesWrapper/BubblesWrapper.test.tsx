@@ -99,6 +99,25 @@ describe('BubblesWrapper', () => {
 		);
 	});
 
+	test('only the three most recent messages are displayed, the last one at the bottom', async () => {
+		const { store } = storeBasicActiveMeetingSetup();
+
+		['1', '2', '3', '4'].forEach((id) => {
+			const newMessage = { ...message, id: `message-${id}`, stanzaId: `stanza-${id}` };
+			act(() => {
+				store.newMessage(newMessage);
+				sendCustomEvent({ name: EventName.NEW_MESSAGE, data: newMessage });
+			});
+		});
+
+		const bubbles = await screen.findAllByTestId(/^Bubble-message-/);
+		expect(bubbles.map((bubble) => bubble.dataset.testid)).toEqual([
+			'Bubble-message-2',
+			'Bubble-message-3',
+			'Bubble-message-4'
+		]);
+	});
+
 	test('clicking a bubble that appears in a meeting opens sidebar and chat accordion', async () => {
 		const { store, user } = storeBasicActiveMeetingSetup();
 
@@ -113,5 +132,17 @@ describe('BubblesWrapper', () => {
 		const updatedStore = useStore.getState();
 		expect(updatedStore.activeMeeting?.sidebarStatus[MeetingAccordionType.GENERAL]).toBeTruthy();
 		expect(updatedStore.activeMeeting?.chatVisibility).toBe(MeetingChatVisibility.OPEN);
+	});
+
+	test('a bubble with code is not wider than its wrapper and has no button to open the code', async () => {
+		const { store } = storeBasicActiveMeetingSetup();
+		const codeMessage = { ...message, text: '```\na\n```' };
+		act(() => {
+			store.newMessage(codeMessage);
+			sendCustomEvent({ name: EventName.NEW_MESSAGE, data: codeMessage });
+		});
+		expect(await screen.findByTestId(`Bubble-${message.id}`)).toHaveStyle({ 'max-width': '100%' });
+		expect(screen.getByLabelText('Copy code')).toBeInTheDocument();
+		expect(screen.queryByLabelText('Open')).not.toBeInTheDocument();
 	});
 });

@@ -5,11 +5,12 @@
  */
 import React from 'react';
 
-import { screen, act } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { UserEvent } from '@testing-library/user-event';
 import { ConnectionQuality, Track } from 'livekit-client';
 
 import Tile from './Tile';
+import * as useContainerDimensionsModule from '../../../hooks/useContainerDimensions';
 import * as meetingsApi from '../../../network/apis/MeetingsApi';
 import useStore from '../../../store/Store';
 import { createMockRemoteTrack, setMockCallState } from '../../../tests/createLiveKitMock';
@@ -160,8 +161,7 @@ describe('Tile test - enter meeting modal', () => {
 	});
 	test('user tile - user is Talking', () => {
 		setupActiveMeeting();
-		const tile = screen.getByTestId('tile');
-		expect(tile).toHaveStyle('outline: 0.125rem solid #8bc34a;');
+		expect(screen.getByTestId('tile_outline')).toHaveStyle('outline: 0.125rem solid #8bc34a;');
 	});
 });
 
@@ -238,11 +238,179 @@ describe('Tile test - on meeting', () => {
 			setMockCallState(meeting.id, user1.id, { handRaisedAt: new Date().toISOString() });
 		});
 
-		const tile = screen.getByTestId('tile');
-		expect(tile).toHaveStyle('outline: 0.125rem solid #ffc107;');
+		expect(screen.getByTestId('tile_outline')).toHaveStyle('outline: 0.125rem solid #ffc107;');
 
 		const hand = await screen.findByTestId('icon: Hand');
 		expect(hand).toBeInTheDocument();
+	});
+});
+
+describe('Tile size', () => {
+	test('a tile is a 16:9 box with rounded corners by default', () => {
+		setup(<Tile userId={user2.id} meetingId={meeting.id} />);
+		expect(screen.getByTestId('tile')).toHaveStyle({
+			'aspect-ratio': '16/9',
+			'border-radius': '0.5rem'
+		});
+	});
+
+	test('a tile with fill takes its whole container, without fixed ratio nor rounded corners', () => {
+		setup(<Tile userId={user2.id} meetingId={meeting.id} fill />);
+		const tile = screen.getByTestId('tile');
+		expect(tile).toHaveStyle({ height: '100%', 'border-radius': '0' });
+		expect(tile).not.toHaveStyle({ 'aspect-ratio': '16/9' });
+	});
+});
+
+describe('Tile fitting', () => {
+	const entirelyShown = 'object-fit: contain';
+	const setupFillTile = (
+		size: { width: number; height: number },
+		props: Partial<React.ComponentProps<typeof Tile>> = {}
+	): HTMLVideoElement => {
+		vi.spyOn(useContainerDimensionsModule, 'default').mockReturnValue(size);
+		const { container } = setup(<Tile userId={user2.id} meetingId={meeting.id} fill {...props} />);
+		return container.querySelector('video')!;
+	};
+
+	test('a camera covers a cell close to 16:9', () => {
+		expect(setupFillTile({ width: 1600, height: 1000 })).toHaveStyle('object-fit: cover');
+	});
+
+	test('a camera is entirely shown in a cell far from 16:9', () => {
+		expect(setupFillTile({ width: 1422, height: 1080 })).toHaveStyle(entirelyShown);
+	});
+
+	test('a shared screen is never cropped', () => {
+		expect(setupFillTile({ width: 1920, height: 1080 }, { isScreenShare: true })).toHaveStyle(
+			entirelyShown
+		);
+	});
+
+	test('a portrait camera is never cropped', () => {
+		const video = setupFillTile({ width: 1920, height: 1080 });
+		Object.defineProperty(video, 'videoWidth', { value: 720 });
+		Object.defineProperty(video, 'videoHeight', { value: 1280 });
+		fireEvent.loadedData(video);
+		expect(video).toHaveStyle(entirelyShown);
+	});
+});
+
+describe('Tile zoom', () => {
+	const getTransform = (video: HTMLVideoElement): string => video.style.transform;
+
+	const setupZoomTile = (
+		props: Partial<React.ComponentProps<typeof Tile>> = {}
+	): ReturnType<typeof setup> & { tile: HTMLElement; video: HTMLVideoElement } => {
+		const utils = setup(
+			<Tile userId={user2.id} meetingId={meeting.id} isScreenShare fill {...props} />
+		);
+		const video = utils.container.querySelector('video')!;
+		return { ...utils, tile: screen.getByTestId('tile'), video };
+	};
+
+	test('the buttons change the zoom and its percentage', async () => {
+		const { user, video } = setupZoomTile();
+		await user.click(screen.getByRole('button', { name: 'Zoom in' }));
+		expect(getTransform(video)).toContain('scale(1.25)');
+		expect(screen.getByText('125%')).toBeInTheDocument();
+		await user.click(screen.getByRole('button', { name: 'Zoom out' }));
+		expect(getTransform(video)).toBe('');
+		await user.click(screen.getByRole('button', { name: 'Zoom in' }));
+		await user.click(screen.getByRole('button', { name: 'Reset zoom' }));
+		expect(screen.getByText('100%')).toBeInTheDocument();
+	});
+
+	test('the keyboard changes the zoom, but not together with Ctrl', () => {
+		const { tile, video } = setupZoomTile();
+		expect(tile).toHaveAttribute('tabindex', '0');
+		fireEvent.keyDown(tile, { key: '+', ctrlKey: true });
+		expect(getTransform(video)).toBe('');
+		fireEvent.keyDown(tile, { key: '+' });
+		expect(getTransform(video)).toContain('scale(1.25)');
+		fireEvent.keyDown(tile, { key: '0' });
+		expect(getTransform(video)).toBe('');
+	});
+
+	test('a double click toggles between 1x and 2x', () => {
+		const { tile, video } = setupZoomTile();
+		fireEvent.doubleClick(tile);
+		expect(getTransform(video)).toContain('scale(2)');
+		fireEvent.doubleClick(tile);
+		expect(getTransform(video)).toBe('');
+	});
+
+	test.each([
+		['a shared screen', true, 'scale(4)'],
+		['a camera', false, 'scale(2)']
+	])('%s has its own maximum zoom', (_, isScreenShare, expected) => {
+		setMockCallState(meeting.id, user2.id, { video: true });
+		const { tile, video } = setupZoomTile({ isScreenShare });
+		fireEvent.wheel(tile, { deltaY: -5000 });
+		expect(getTransform(video)).toContain(expected);
+	});
+
+	test('the trackpad pinch of Safari zooms the tile and not the page', () => {
+		const { tile, video } = setupZoomTile();
+		const gesture = (type: string, scale: number): Event => {
+			const event = Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true }), {
+				scale
+			});
+			fireEvent(tile, event);
+			return event;
+		};
+		expect(gesture('gesturestart', 1).defaultPrevented).toBe(true);
+		expect(gesture('gesturechange', 1.5).defaultPrevented).toBe(true);
+		gesture('gesturechange', 2);
+		expect(getTransform(video)).toContain('scale(2)');
+		gesture('gesturestart', 1);
+		gesture('gesturechange', 1.5);
+		expect(getTransform(video)).toContain('scale(3)');
+	});
+
+	test('the zoom is reset when the tile shows another user', () => {
+		const { rerender, tile, video } = setupZoomTile();
+		fireEvent.doubleClick(tile);
+		rerender(<Tile userId={user3.id} meetingId={meeting.id} isScreenShare fill />);
+		expect(getTransform(video)).toBe('');
+	});
+
+	test('the zoom is reset when the tile gets another track, not when the track is the same', () => {
+		useStore.getState().meetingConnection(meeting.id);
+		const setScreenTrack = (sid: string): void => {
+			const track = createMockRemoteTrack(Track.Source.ScreenShare, { sid });
+			act(() =>
+				useStore.getState().setMediaTrack(meeting.id, user2.id, STREAM_TYPE.SCREEN, track, false)
+			);
+		};
+		setScreenTrack('first');
+		const { tile, video } = setupZoomTile();
+		fireEvent.doubleClick(tile);
+		act(() =>
+			useStore.getState().setMediaTrackMuted(meeting.id, user2.id, STREAM_TYPE.SCREEN, true)
+		);
+		expect(getTransform(video)).toContain('scale(2)');
+		setScreenTrack('second');
+		expect(getTransform(video)).toBe('');
+	});
+
+	test('the zoom is reset when the tile is unpinned, not when it is pinned', () => {
+		useStore.getState().meetingConnection(meeting.id);
+		const { tile, video } = setupZoomTile();
+		fireEvent.doubleClick(tile);
+		act(() => useStore.getState().setPinnedTile({ userId: user2.id, type: STREAM_TYPE.SCREEN }));
+		expect(getTransform(video)).toContain('scale(2)');
+		act(() => useStore.getState().setPinnedTile(undefined));
+		expect(getTransform(video)).toBe('');
+	});
+
+	test('a tile which does not fill its container has no zoom', () => {
+		const { tile, video } = setupZoomTile({ fill: false });
+		fireEvent.wheel(tile, { deltaY: -500 });
+		fireEvent.doubleClick(tile);
+		expect(getTransform(video)).toBe('');
+		expect(tile).not.toHaveAttribute('tabindex');
+		expect(screen.queryByTestId('zoom_controls')).not.toBeInTheDocument();
 	});
 });
 

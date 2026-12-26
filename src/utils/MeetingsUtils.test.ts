@@ -4,10 +4,16 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { keyBy } from 'lodash';
+
 import {
+	calcGrid,
 	createMeetingLinkFromOutside,
 	findAllPossiblePairs,
 	getMeetingIdFromLink,
+	getSharedScreens,
+	getStageGrid,
+	isCloseToWidescreen,
 	maximiseRowsAndColumns,
 	maximiseTileSize,
 	MeetingSoundFeedback,
@@ -16,6 +22,7 @@ import {
 } from './MeetingsUtils';
 import { mockPlayAudio } from '../tests/setupTests';
 import { STREAM_TYPE, TileData } from '../types/store/ActiveMeetingTypes';
+import { ParticipantCallState } from '../types/store/MeetingMediaTypes';
 
 describe('MeetingsUtils', () => {
 	describe('Audio feedback', () => {
@@ -27,6 +34,66 @@ describe('MeetingsUtils', () => {
 			sendAudioFeedback(MeetingSoundFeedback.NEW_WAITING_USER);
 
 			expect(mockPlayAudio).toHaveBeenCalledTimes(5);
+		});
+	});
+
+	describe('Stage of the shared screens', () => {
+		test.each([
+			[2, 1, 2],
+			[3, 2, 2],
+			[4, 2, 2],
+			[5, 2, 3],
+			[6, 2, 3]
+		])('%i screens are in %i rows and %i columns', (screens, rows, columns) => {
+			expect(getStageGrid({ width: 1200, height: 900 }, screens)).toEqual({ rows, columns });
+		});
+
+		test('more screens share a page when they fit', () => {
+			const { rows, columns } = getStageGrid({ width: 1600, height: 900 }, 8);
+			expect(rows * columns).toBeGreaterThanOrEqual(8);
+		});
+
+		test('a page never holds less than six screens', () => {
+			expect(getStageGrid({ width: 400, height: 300 }, 7)).toEqual({ rows: 2, columns: 3 });
+		});
+
+		test('the screens without a date come first, by the join of their owner and then by user id', () => {
+			const early = '2024-01-01T10:00:00.000Z';
+			const late = '2024-01-01T11:00:00.000Z';
+			const share = (screenSince?: string): ParticipantCallState => ({
+				audio: false,
+				video: false,
+				screen: true,
+				screenSince
+			});
+			const participants = keyBy(
+				[
+					{ userId: 'a', joinedAt: early },
+					{ userId: 'b', joinedAt: late },
+					{ userId: 'd', joinedAt: early },
+					{ userId: 'c', joinedAt: early },
+					{ userId: 'e', joinedAt: late },
+					{ userId: 'f', joinedAt: early },
+					{ userId: 'g', joinedAt: early }
+				],
+				'userId'
+			);
+			const callStates = {
+				a: share(late),
+				b: share(),
+				d: share(),
+				c: share(),
+				e: share(early),
+				f: { ...share(), screen: false },
+				notInTheMeeting: share(early)
+			};
+			expect(getSharedScreens(participants, callStates).map(({ userId }) => userId)).toEqual([
+				'c',
+				'd',
+				'b',
+				'e',
+				'a'
+			]);
 		});
 	});
 
@@ -45,7 +112,7 @@ describe('MeetingsUtils', () => {
 
 		test('950x500 - 200', () => {
 			const { rows, columns } = maximiseRowsAndColumns({ width: 950, height: 500 }, 200);
-			expect(rows).toBe(3);
+			expect(rows).toBe(4);
 			expect(columns).toBe(4);
 		});
 
@@ -57,7 +124,7 @@ describe('MeetingsUtils', () => {
 
 		test('500x500 - 200', () => {
 			const { rows, columns } = maximiseRowsAndColumns({ width: 500, height: 500 }, 200);
-			expect(rows).toBe(3);
+			expect(rows).toBe(4);
 			expect(columns).toBe(2);
 		});
 	});
@@ -173,6 +240,33 @@ describe('MeetingsUtils', () => {
 				{ rows: 10, columns: 2 },
 				{ rows: 19, columns: 1 }
 			]);
+		});
+	});
+
+	describe('isCloseToWidescreen', () => {
+		test.each([
+			[1920, 1080, true],
+			[1600, 1000, true],
+			[1920, 940, true],
+			[1920, 930, false],
+			[1422, 1080, false],
+			[500, 900, false],
+			[0, 0, false]
+		])('%ix%i is close to 16:9: %s', (width, height, expected) => {
+			expect(isCloseToWidescreen({ width, height })).toBe(expected);
+		});
+	});
+
+	describe('calcGrid', () => {
+		test('tiles limited by the height fill it, with 8px between the rows', () => {
+			const { tileWidth } = calcGrid({ width: 1920, height: 1080 }, 3, 3);
+			const tileHeight = (tileWidth * 9) / 16;
+			expect(tileHeight * 3 + 8 * 2).toBeCloseTo(1080);
+		});
+
+		test('tiles limited by the width fill it, with 8px between the columns', () => {
+			const { tileWidth } = calcGrid({ width: 1920, height: 1080 }, 2, 3);
+			expect(tileWidth * 3 + 8 * 2).toBeCloseTo(1920);
 		});
 	});
 

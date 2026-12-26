@@ -30,7 +30,10 @@ import {
 	stopMeeting,
 	stopRecording
 } from './MeetingsApi';
-import { getMediaSession } from '../../store/selectors/ActiveMeetingSelectors';
+import {
+	getMediaSession,
+	getMeetingSidebarStatus
+} from '../../store/selectors/ActiveMeetingSelectors';
 import useStore from '../../store/Store';
 import { getMockRoom } from '../../tests/createLiveKitMock';
 import {
@@ -195,6 +198,38 @@ describe('Meetings API', () => {
 		// Check if store is correctly updated
 		const store = useStore.getState();
 		expect(store.activeMeeting).toBeDefined();
+	});
+
+	test.each([
+		['opens', 'a moderator joins and someone is waiting', true, ['waitingUser'], true],
+		['stays closed', 'a moderator joins and nobody is waiting', true, [], false],
+		['stays closed', 'the user who joins is not a moderator', false, ['waitingUser'], false]
+	])('the sidebar %s when %s', async (_result, _case, owner, users, isSidebarOpen) => {
+		const meeting = createMockMeeting({
+			id: 'scheduledMeetingId',
+			roomId: 'scheduledRoomId',
+			meetingType: MeetingType.SCHEDULED
+		});
+		useStore.getState().addRooms([
+			createMockRoom({
+				id: meeting.roomId,
+				type: RoomType.TEMPORARY,
+				meetingId: meeting.id,
+				members: [createMockMember({ userId, owner })]
+			})
+		]);
+		mockFetchAPI.mockResolvedValueOnce({ status: 'ACCEPTED' });
+		mockFetchAPI.mockResolvedValueOnce(null); // fetchTurnIceServers → TURN not configured → []
+		mockFetchAPI.mockResolvedValueOnce(mediaConnection);
+		mockFetchAPI.mockResolvedValueOnce(meeting);
+		if (owner) mockFetchAPI.mockResolvedValueOnce({ users });
+		await joinMeeting(meeting.id, { audioStreamEnabled: false, videoStreamEnabled: false }, {});
+		// The waiting list is loaded without delaying the join
+		await new Promise(process.nextTick);
+
+		const store = useStore.getState();
+		expect(store.meetings[meeting.id].waitingList).toEqual(owner ? users : undefined);
+		expect(getMeetingSidebarStatus(store)).toBe(isSidebarOpen);
 	});
 
 	test('enterMeeting is called correctly when a meeting is already present and active', async () => {

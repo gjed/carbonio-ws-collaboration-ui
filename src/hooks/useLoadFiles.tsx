@@ -12,12 +12,12 @@ import useStore from '../store/Store';
 import { FileToUpload } from '../types/store/ActiveConversationTypes';
 import { uid } from '../utils/attachmentUtils';
 
-const useLoadFiles = (roomId: string): ((files: FileList) => void) => {
+const useLoadFiles = (roomId: string): ((files: FileList | File[]) => void) => {
 	const addFilesToAttach = useStore((store) => store.addFilesToAttach);
 	const setInputHasFocus = useStore((store) => store.setInputHasFocus);
 
 	return useCallback(
-		(files: FileList) => {
+		(files: FileList | File[]) => {
 			const listOfFiles: FileToUpload[] = map(files, (file) => ({
 				file,
 				fileId: uid(),

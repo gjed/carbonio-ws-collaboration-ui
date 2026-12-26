@@ -4,8 +4,22 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { concat, find, forEach, indexOf, last, map, min, range, split, without } from 'lodash';
+import {
+	concat,
+	filter,
+	find,
+	forEach,
+	indexOf,
+	last,
+	map,
+	min,
+	range,
+	sortBy,
+	split,
+	without
+} from 'lodash';
 
+import { dateToTimestamp } from './dateUtils';
 import { CARBONIO_PATH, MEETINGS_PATH } from '../constants/appConstants';
 import audioOff from '../meetings/assets/AudioOFF.mp3';
 import audioOn from '../meetings/assets/AudioON.mp3';
@@ -13,7 +27,9 @@ import meetingIn from '../meetings/assets/MeetingIN.mp3';
 import raiseHandSound from '../meetings/assets/raiseHand.mp3';
 import screenshareOn from '../meetings/assets/ScreenShareON.mp3';
 import waitingUserSound from '../meetings/assets/waitingUserOnQueue.mp3';
-import { STREAM_TYPE, TileData } from '../types/store/ActiveMeetingTypes';
+import { PinnedTile, STREAM_TYPE, TileData } from '../types/store/ActiveMeetingTypes';
+import { ParticipantCallState } from '../types/store/MeetingMediaTypes';
+import { MeetingParticipantMap } from '../types/store/MeetingTypes';
 
 export enum MeetingSoundFeedback {
 	MEETING_JOIN_NOTIFICATION = 'meetingJoinNotification',
@@ -42,13 +58,19 @@ export const sendAudioFeedback = (type: MeetingSoundFeedback): Promise<void> | u
 	return audio.play();
 };
 
+// Same gap, in px, set on the containers of GridMode
+const GRID_GAP = 8;
+
 export const maximiseRowsAndColumns = (dimensions: Dimensions, tileWidth: number): Grid => {
-	// 1rem (16px) of gap between tiles
 	const tileHeight = tileWidth * (9 / 16);
-	const rows = Math.floor(dimensions.height / (tileHeight + 16));
-	const columns = Math.floor(dimensions.width / (tileWidth + 16));
+	const rows = Math.floor(dimensions.height / (tileHeight + GRID_GAP));
+	const columns = Math.floor(dimensions.width / (tileWidth + GRID_GAP));
 	return { rows, columns };
 };
+
+// Whether a cell is so close to 16:9 that a camera can cover it losing only a thin border
+export const isCloseToWidescreen = ({ width, height }: Dimensions): boolean =>
+	height > 0 && Math.abs(width / height / (16 / 9) - 1) <= 0.15;
 
 export const findAllPossiblePairs = (tiles: number): Grid[] => {
 	const rowIndices = range(2, tiles + 1);
@@ -78,11 +100,11 @@ export const calcGrid = (
 	let tileHeight: number;
 	if (tilesRatio > containerRatio) {
 		// Tiles are more wide than tall respect to the container
-		tileWidth = (dimensions.width - (16 * columns - 16)) / columns; // 16px of gap between tiles
+		tileWidth = (dimensions.width - GRID_GAP * (columns - 1)) / columns;
 		tileHeight = tileWidth * (9 / 16);
 	} else {
 		// Tiles are more tall than wide respect to the container
-		tileHeight = (dimensions.height - (16 * rows - 16)) / rows; // 16px of gap between tiles
+		tileHeight = (dimensions.height - GRID_GAP * (rows - 1)) / rows;
 		tileWidth = tileHeight * (16 / 9);
 	}
 	return {
@@ -108,6 +130,53 @@ export const maximiseTileSize = (
 	const minVoidGrid = grid[indexOf(voids, minVoid)];
 
 	return { tileWidth: minVoidGrid.tileWidth, rows: minVoidAxes.rows, columns: minVoidAxes.columns };
+};
+
+const MIN_STAGE_TILE_WIDTH = 300;
+
+// The rows and columns of a page of the stage. A page never holds less than the biggest fixed grid,
+// so one more screen does not hide the ones already visible.
+export const getStageGrid = (dimensions: Dimensions, numberOfScreens: number): Grid => {
+	if (numberOfScreens <= 2) return { rows: 1, columns: 2 };
+	if (numberOfScreens <= 4) return { rows: 2, columns: 2 };
+	if (numberOfScreens <= 6) return { rows: 2, columns: 3 };
+	const fullGrid = maximiseRowsAndColumns(dimensions, MIN_STAGE_TILE_WIDTH);
+	const rows = Math.max(2, fullGrid.rows);
+	const columns = Math.max(3, fullGrid.columns);
+	return rows * columns < numberOfScreens
+		? { rows, columns }
+		: maximiseTileSize(dimensions, numberOfScreens);
+};
+
+// From the oldest to the newest. A share that was already running on join starts, for us, on join.
+export const getSharedScreens = (
+	participants: MeetingParticipantMap | undefined,
+	callStates: Record<string, ParticipantCallState> | undefined
+): TileData[] => {
+	const getScreenSince = (userId: string): string | undefined => callStates?.[userId]?.screenSince;
+	return map(
+		sortBy(
+			filter(participants, ({ userId }) => !!callStates?.[userId]?.screen),
+			[
+				({ userId }): number => dateToTimestamp(getScreenSince(userId) ?? 0),
+				({ joinedAt }): number => dateToTimestamp(joinedAt),
+				'userId'
+			]
+		),
+		({ userId }) => ({
+			userId,
+			type: STREAM_TYPE.SCREEN,
+			creationDate: getScreenSince(userId)
+		})
+	);
+};
+
+export const getAutomaticPin = (
+	participants: MeetingParticipantMap | undefined,
+	callStates: Record<string, ParticipantCallState> | undefined
+): PinnedTile | undefined => {
+	const newestScreen = last(getSharedScreens(participants, callStates));
+	return newestScreen && { ...newestScreen, isAutomatic: true };
 };
 
 type Dimensions = {

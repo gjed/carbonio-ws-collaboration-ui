@@ -852,7 +852,7 @@ export default class MeetingMediaSession {
 	): void {
 		if (next.screen && !previous?.screen) {
 			sendAudioFeedback(MeetingSoundFeedback.MEETING_SCREENSHARE_NOTIFICATION);
-			useStore.getState().setPinnedTile({ userId, type: STREAM_TYPE.SCREEN });
+			useStore.getState().pinNewScreen(userId);
 		}
 		if (next.handRaisedAt && !previous?.handRaisedAt) {
 			sendCustomEvent({

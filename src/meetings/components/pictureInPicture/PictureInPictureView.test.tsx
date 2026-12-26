@@ -11,7 +11,7 @@ import { UserEvent } from '@testing-library/user-event';
 
 import PictureInPictureView from './PictureInPictureView';
 import useStore from '../../../store/Store';
-import { setMockMediaConnectionState } from '../../../tests/createLiveKitMock';
+import { setMockCallState, setMockMediaConnectionState } from '../../../tests/createLiveKitMock';
 import {
 	createMockAttributesList,
 	createMockMeeting,
@@ -103,5 +103,19 @@ describe('PictureInPictureView', () => {
 		});
 		expect(cameraButton).toBeDisabled();
 		expect(microphoneButton).toBeDisabled();
+	});
+
+	test('It shows one tile while two screens are shared', async () => {
+		await act(async () => {
+			storeSetupGroupMeetingPip();
+		});
+		act(() => {
+			[user2.id, user3.id].forEach((userId) => {
+				setMockCallState(meeting.id, userId, { screen: true });
+				useStore.getState().pinNewScreen(userId);
+			});
+		});
+		expect(screen.getAllByTestId('tile')).toHaveLength(1);
+		expect(screen.getByTestId('tile')).toHaveTextContent('user 3');
 	});
 });

@@ -22,6 +22,7 @@ const RecordingContainer = styled(Container)`
 	position: absolute;
 	top: 0;
 	border-radius: 0 0 20px 20px;
+	z-index: 40;
 `;
 
 type RecordingInfoProps = {

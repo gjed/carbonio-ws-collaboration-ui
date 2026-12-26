@@ -19,7 +19,7 @@ import useStore from '../../../store/Store';
 const StyledAvatar = styled(Avatar)`
 	min-height: 3.125rem;
 	min-width: 3.125rem;
-	height: 49%;
+	height: auto;
 	width: 27.5%;
 	aspect-ratio: 1;
 	max-height: 8.75rem;
@@ -29,7 +29,7 @@ const StyledAvatar = styled(Avatar)`
 const StyledShimmer = styled(Shimmer.Avatar)`
 	min-height: 3.125rem;
 	min-width: 3.125rem;
-	height: 49%;
+	height: auto;
 	width: 27.5%;
 	aspect-ratio: 1;
 	max-height: 8.75rem;

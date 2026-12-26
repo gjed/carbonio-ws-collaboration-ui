@@ -19,8 +19,11 @@ import { RouterContext } from '../../contexts/routerContext';
 import Tile from '../tile/Tile';
 import WhoIsSpeaking from '../whoIsSpeaking/WhoIsSpeaking';
 
+// The action bar lies over the bottom of the strip, which has to end above it
+const ACTION_BAR_SPACE = '6rem';
+
 const TilesBarContainer = styled(Container)`
-	padding: 3.25rem 1rem;
+	padding: 3.25rem 1rem calc(${ACTION_BAR_SPACE} + 2.25rem);
 	position: relative;
 `;
 
@@ -36,17 +39,20 @@ const ButtonUpContainer = styled(Container)`
 
 const ButtonDownContainer = styled(Container)`
 	position: absolute;
-	bottom: 1rem;
+	bottom: ${ACTION_BAR_SPACE};
 	width: calc(100% - 1rem);
 	z-index: 100;
 `;
 
 type TilesBarProps = {
 	carouselTiles: TileData[];
-	centralTile: TileData;
+	// The tiles visible outside the strip
+	mainTiles: TileData[];
+	// The tiles outside the strip which need their stream
+	subscribedTiles: TileData[];
 };
 
-const TilesBar = ({ carouselTiles, centralTile }: TilesBarProps): ReactElement => {
+const TilesBar = ({ carouselTiles, mainTiles, subscribedTiles }: TilesBarProps): ReactElement => {
 	const { meetingId } = useContext(RouterContext);
 
 	const [t] = useTranslation();
@@ -73,7 +79,7 @@ const TilesBar = ({ carouselTiles, centralTile }: TilesBarProps): ReactElement =
 		prevButton,
 		nextButton,
 		showPaginationButtons
-	} = usePagination(totalTiles, tilesForPage, 3);
+	} = usePagination(totalTiles, tilesForPage, Math.min(3, tilesForPage));
 
 	const tilesDataToRender = useMemo(
 		() => carouselTiles.slice(index, index + tilesForPage),
@@ -93,22 +99,23 @@ const TilesBar = ({ carouselTiles, centralTile }: TilesBarProps): ReactElement =
 		[meetingId, tilesDataToRender]
 	);
 
-	// Subscribe tiles' stream
+	// Subscribe tiles' stream as soon as the strip is measured. A low window has no room for the tiles of
+	// the strip, but the main ones still need their stream.
+	const isMeasured = dimensions.width > 0;
 	useEffect(() => {
-		if (tilesDataToRender.length > 0) {
-			const subscriptions = map(tilesDataToRender, (value) => ({
+		if (isMeasured) {
+			const subscriptions = map(concat(tilesDataToRender, subscribedTiles), (value) => ({
 				userId: value.userId,
 				type: value.type
 			}));
-			subscriptions.push({ userId: centralTile.userId, type: centralTile.type });
 			setUpdateSubscription(meetingId!, subscriptions);
 		}
-	}, [tilesDataToRender, centralTile, meetingId, setUpdateSubscription]);
+	}, [isMeasured, tilesDataToRender, subscribedTiles, meetingId, setUpdateSubscription]);
 
 	return (
 		<TilesBarContainer mainAlignment="space-between">
 			<WhoIsSpeaking
-				visibleTiles={concat(tilesDataToRender, centralTile)}
+				visibleTiles={concat(tilesDataToRender, mainTiles)}
 				customStyle="left: -10rem"
 			/>
 			{showPaginationButtons && (

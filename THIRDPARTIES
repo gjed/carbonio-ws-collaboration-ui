@@ -32,8 +32,10 @@ immer, Copyright (c) 2017 Michel Weststrate
 is-ci, Copyright (c) 2016-2021 Thomas Watson Steen
 jsdom, Copyright (c) 2010 Elijah Insua
 lodash, Copyright OpenJS Foundation and other contributors <https://openjsf.org/>
+lowlight, Copyright (c) Titus Wormer <tituswormer@gmail.com>
 moment-timezone, Copyright (c) JS Foundation and other contributors
 moment, Copyright (c) JS Foundation and other contributors
+monaco-editor, Copyright (c) 2016 - present Microsoft Corporation
 polished, Copyright (c) 2016-Present Brian Hough and Maximilian Stoiber
 react-dom, Copyright (c) Facebook, Inc. and its affiliates.
 react-i18next, Copyright (c) 2023 i18next

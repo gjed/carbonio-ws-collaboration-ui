@@ -10,6 +10,7 @@ import styled from '@emotion/styled';
 import { Container } from '@zextras/carbonio-design-system';
 
 import useGeneralMeetingControls from '../../hooks/useGeneralMeetingControls';
+import useIdleChrome, { IdleChromeContext } from '../../hooks/useIdleChrome';
 import usePiPWindow from '../../hooks/usePipWindow';
 import { getMeetingViewSelected } from '../../store/selectors/ActiveMeetingSelectors';
 import { getNumberOfTiles } from '../../store/selectors/MeetingSelectors';
@@ -37,7 +38,6 @@ const SkeletonContainer = styled(Container)`
 const ViewContainer = styled(Container)`
 	position: relative;
 	overflow-y: hidden;
-	padding: 1rem;
 	flex-grow: 1;
 `;
 
@@ -56,7 +56,10 @@ const MeetingSkeleton = (): ReactElement => {
 	);
 	const isUserGuest = useStore((store) => getIsUserGuest(store, myUserId ?? ''));
 
+	const skeletonRef = useRef<HTMLDivElement>(null);
 	const streamsWrapperRef = useRef<HTMLDivElement>(null);
+
+	const isChromeVisible = useIdleChrome(skeletonRef);
 
 	useGeneralMeetingControls(meetingId!);
 
@@ -82,23 +85,25 @@ const MeetingSkeleton = (): ReactElement => {
 				</PiPWindow>
 			)}
 			{
-				<SkeletonContainer orientation="horizontal" borderRadius="none">
-					<MeetingSidebar />
-					<ViewContainer
-						ref={streamsWrapperRef}
-						background={'gray0'}
-						crossAlignment="center"
-						orientation="horizontal"
-						data-testid="meeting_view_container"
-					>
-						<RecordingInfo meetingId={meetingId!} />
-						<Logo />
-						<ViewToDisplay>
-							<MeetingActionsBar streamsWrapperRef={streamsWrapperRef} />
-						</ViewToDisplay>
-					</ViewContainer>
-					{isVirtualBackgroundVisible && <VirtualBackground meetingId={meetingId} />}
-				</SkeletonContainer>
+				<IdleChromeContext.Provider value={isChromeVisible}>
+					<SkeletonContainer ref={skeletonRef} orientation="horizontal" borderRadius="none">
+						<MeetingSidebar />
+						<ViewContainer
+							ref={streamsWrapperRef}
+							background={'gray0'}
+							crossAlignment="center"
+							orientation="horizontal"
+							data-testid="meeting_view_container"
+						>
+							<RecordingInfo meetingId={meetingId!} />
+							<Logo />
+							<ViewToDisplay>
+								<MeetingActionsBar />
+							</ViewToDisplay>
+						</ViewContainer>
+						{isVirtualBackgroundVisible && <VirtualBackground meetingId={meetingId} />}
+					</SkeletonContainer>
+				</IdleChromeContext.Provider>
 			}
 		</>
 	);
