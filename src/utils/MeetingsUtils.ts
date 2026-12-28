@@ -28,6 +28,7 @@ import raiseHandSound from '../meetings/assets/raiseHand.mp3';
 import screenshareOn from '../meetings/assets/ScreenShareON.mp3';
 import waitingUserSound from '../meetings/assets/waitingUserOnQueue.mp3';
 import { PinnedTile, STREAM_TYPE, TileData } from '../types/store/ActiveMeetingTypes';
+import { ParticipantCallState } from '../types/store/MeetingMediaTypes';
 import { MeetingParticipantMap } from '../types/store/MeetingTypes';
 
 export enum MeetingSoundFeedback {
@@ -147,28 +148,34 @@ export const getStageGrid = (dimensions: Dimensions, numberOfScreens: number): G
 		: maximiseTileSize(dimensions, numberOfScreens);
 };
 
-// From the oldest to the newest. A share that was already running on join has no date: it comes first.
-export const getSharedScreens = (participants: MeetingParticipantMap | undefined): TileData[] =>
-	map(
+// From the oldest to the newest. A share that was already running on join starts, for us, on join.
+export const getSharedScreens = (
+	participants: MeetingParticipantMap | undefined,
+	callStates: Record<string, ParticipantCallState> | undefined
+): TileData[] => {
+	const getScreenSince = (userId: string): string | undefined => callStates?.[userId]?.screenSince;
+	return map(
 		sortBy(
-			filter(participants, (participant) => participant.screenStreamOn === true),
+			filter(participants, ({ userId }) => !!callStates?.[userId]?.screen),
 			[
-				({ dateScreenOn }): number => (dateScreenOn ? dateToTimestamp(dateScreenOn) : 0),
+				({ userId }): number => dateToTimestamp(getScreenSince(userId) ?? 0),
 				({ joinedAt }): number => dateToTimestamp(joinedAt),
 				'userId'
 			]
 		),
-		({ userId, dateScreenOn }) => ({
+		({ userId }) => ({
 			userId,
 			type: STREAM_TYPE.SCREEN,
-			creationDate: dateScreenOn
+			creationDate: getScreenSince(userId)
 		})
 	);
+};
 
 export const getAutomaticPin = (
-	participants: MeetingParticipantMap | undefined
+	participants: MeetingParticipantMap | undefined,
+	callStates: Record<string, ParticipantCallState> | undefined
 ): PinnedTile | undefined => {
-	const newestScreen = last(getSharedScreens(participants));
+	const newestScreen = last(getSharedScreens(participants, callStates));
 	return newestScreen && { ...newestScreen, isAutomatic: true };
 };
 

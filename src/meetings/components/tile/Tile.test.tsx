@@ -5,7 +5,7 @@
  */
 import React from 'react';
 
-import { act, fireEvent, renderHook, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { UserEvent } from '@testing-library/user-event';
 import { ConnectionQuality, Track } from 'livekit-client';
 
@@ -344,8 +344,7 @@ describe('Tile zoom', () => {
 		['a shared screen', true, 'scale(4)'],
 		['a camera', false, 'scale(2)']
 	])('%s has its own maximum zoom', (_, isScreenShare, expected) => {
-		const { result } = renderHook(() => useStore());
-		act(() => result.current.changeStreamStatus(meeting.id, user2.id, STREAM_TYPE.VIDEO, true));
+		setMockCallState(meeting.id, user2.id, { video: true });
 		const { tile, video } = setupZoomTile({ isScreenShare });
 		fireEvent.wheel(tile, { deltaY: -5000 });
 		expect(getTransform(video)).toContain(expected);
@@ -373,6 +372,25 @@ describe('Tile zoom', () => {
 		const { rerender, tile, video } = setupZoomTile();
 		fireEvent.doubleClick(tile);
 		rerender(<Tile userId={user3.id} meetingId={meeting.id} isScreenShare fill />);
+		expect(getTransform(video)).toBe('');
+	});
+
+	test('the zoom is reset when the tile gets another track, not when the track is the same', () => {
+		useStore.getState().meetingConnection(meeting.id);
+		const setScreenTrack = (sid: string): void => {
+			const track = createMockRemoteTrack(Track.Source.ScreenShare, { sid });
+			act(() =>
+				useStore.getState().setMediaTrack(meeting.id, user2.id, STREAM_TYPE.SCREEN, track, false)
+			);
+		};
+		setScreenTrack('first');
+		const { tile, video } = setupZoomTile();
+		fireEvent.doubleClick(tile);
+		act(() =>
+			useStore.getState().setMediaTrackMuted(meeting.id, user2.id, STREAM_TYPE.SCREEN, true)
+		);
+		expect(getTransform(video)).toContain('scale(2)');
+		setScreenTrack('second');
 		expect(getTransform(video)).toBe('');
 	});
 

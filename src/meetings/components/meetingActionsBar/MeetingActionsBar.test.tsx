@@ -11,6 +11,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import MeetingActionsBar from './MeetingActionsBar';
 import * as useContainerDimensionsModule from '../../../hooks/useContainerDimensions';
 import useStore from '../../../store/Store';
+import { setMockMediaConnectionState } from '../../../tests/createLiveKitMock';
 import {
 	createMockAttributesList,
 	createMockMeeting,
@@ -22,6 +23,7 @@ import { routerContextSetup, setup } from '../../../tests/test-utils';
 import { MeetingBe } from '../../../types/network/models/meetingBeTypes';
 import { MemberBe, RoomBe, RoomType } from '../../../types/network/models/roomBeTypes';
 import { UserBe } from '../../../types/network/models/userBeTypes';
+import { MediaConnectionState } from '../../../types/store/MeetingMediaTypes';
 import { MeetingParticipant } from '../../../types/store/MeetingTypes';
 import { RootStore } from '../../../types/store/StoreTypes';
 
@@ -81,7 +83,7 @@ describe('Meeting action bar', () => {
 		vi.spyOn(navigator.mediaDevices, 'enumerateDevices').mockResolvedValue([
 			{ kind: 'audioinput', deviceId: 'mic', label: deviceLabel } as MediaDeviceInfo
 		]);
-		useStore.getState().setWebsocketStatus(true);
+		setMockMediaConnectionState(meeting.id, MediaConnectionState.CONNECTED);
 		const { user } = routerContextSetup(
 			<>
 				<div>Sidebar</div>

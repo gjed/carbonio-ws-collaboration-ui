@@ -16,7 +16,7 @@ import useStore from '../store/Store';
 import { STREAM_TYPE, TileData } from '../types/store/ActiveMeetingTypes';
 import { orderSpeakingTiles } from '../utils/MeetingsUtils';
 
-// A reconnect loads the meeting again without the dates of the shares: they don't identify a tile
+// After a reconnect the shares have a new date: it doesn't identify a tile
 const isSameTile = (tile: TileData, otherTile: TileData): boolean =>
 	tile.userId === otherTile.userId && tile.type === otherTile.type;
 

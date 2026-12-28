@@ -11,6 +11,7 @@ import { size } from 'lodash';
 import useContainerDimensions from './useContainerDimensions';
 import usePagination from './usePagination';
 import { getHasScreensStage } from '../store/selectors/ActiveMeetingSelectors';
+import { getMediaParticipants } from '../store/selectors/MeetingMediaSelectors';
 import { getMeetingParticipants } from '../store/selectors/MeetingSelectors';
 import useStore from '../store/Store';
 import { TileData } from '../types/store/ActiveMeetingTypes';
@@ -30,11 +31,15 @@ const useScreensStage = (
 	containerRef: RefObject<HTMLDivElement>
 ): ScreensStageData | undefined => {
 	const participants = useStore((store) => getMeetingParticipants(store, meetingId));
+	const callStates = useStore((store) => getMediaParticipants(store, meetingId));
 	const hasStage = useStore((store) => getHasScreensStage(store, meetingId));
 
 	const dimensions = useContainerDimensions(containerRef);
 
-	const allScreens = useMemo(() => getSharedScreens(participants), [participants]);
+	const allScreens = useMemo(
+		() => getSharedScreens(participants, callStates),
+		[callStates, participants]
+	);
 	const numberOfScreens = size(allScreens);
 
 	const { rows, columns } = useMemo(

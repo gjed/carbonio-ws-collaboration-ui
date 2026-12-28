@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { keyBy } from 'lodash';
+
 import {
 	calcGrid,
 	createMeetingLinkFromOutside,
@@ -20,7 +22,7 @@ import {
 } from './MeetingsUtils';
 import { mockPlayAudio } from '../tests/setupTests';
 import { STREAM_TYPE, TileData } from '../types/store/ActiveMeetingTypes';
-import { MeetingParticipant } from '../types/store/MeetingTypes';
+import { ParticipantCallState } from '../types/store/MeetingMediaTypes';
 
 describe('MeetingsUtils', () => {
 	describe('Audio feedback', () => {
@@ -56,22 +58,36 @@ describe('MeetingsUtils', () => {
 		});
 
 		test('the screens without a date come first, by the join of their owner and then by user id', () => {
-			const share = (
-				userId: string,
-				joinedAt: string,
-				dateScreenOn?: string
-			): MeetingParticipant => ({ userId, joinedAt, dateScreenOn, screenStreamOn: true });
 			const early = '2024-01-01T10:00:00.000Z';
 			const late = '2024-01-01T11:00:00.000Z';
-			const participants = {
-				a: share('a', early, late),
-				b: share('b', late),
-				d: share('d', early),
-				c: share('c', early),
-				e: share('e', late, early),
-				f: { userId: 'f', joinedAt: early }
+			const share = (screenSince?: string): ParticipantCallState => ({
+				audio: false,
+				video: false,
+				screen: true,
+				screenSince
+			});
+			const participants = keyBy(
+				[
+					{ userId: 'a', joinedAt: early },
+					{ userId: 'b', joinedAt: late },
+					{ userId: 'd', joinedAt: early },
+					{ userId: 'c', joinedAt: early },
+					{ userId: 'e', joinedAt: late },
+					{ userId: 'f', joinedAt: early },
+					{ userId: 'g', joinedAt: early }
+				],
+				'userId'
+			);
+			const callStates = {
+				a: share(late),
+				b: share(),
+				d: share(),
+				c: share(),
+				e: share(early),
+				f: { ...share(), screen: false },
+				notInTheMeeting: share(early)
 			};
-			expect(getSharedScreens(participants).map(({ userId }) => userId)).toEqual([
+			expect(getSharedScreens(participants, callStates).map(({ userId }) => userId)).toEqual([
 				'c',
 				'd',
 				'b',

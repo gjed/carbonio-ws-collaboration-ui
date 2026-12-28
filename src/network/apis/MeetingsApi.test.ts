@@ -220,6 +220,7 @@ describe('Meetings API', () => {
 		]);
 		mockFetchAPI.mockResolvedValueOnce({ status: 'ACCEPTED' });
 		mockFetchAPI.mockResolvedValueOnce(null); // fetchTurnIceServers → TURN not configured → []
+		mockFetchAPI.mockResolvedValueOnce(mediaConnection);
 		mockFetchAPI.mockResolvedValueOnce(meeting);
 		if (owner) mockFetchAPI.mockResolvedValueOnce({ users });
 		await joinMeeting(meeting.id, { audioStreamEnabled: false, videoStreamEnabled: false }, {});

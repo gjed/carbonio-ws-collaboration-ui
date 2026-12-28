@@ -7,11 +7,25 @@ import React from 'react';
 
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { UserEvent } from '@testing-library/user-event';
+import { ConnectionState, DisconnectReason, RoomEvent, Track } from 'livekit-client';
 import { last, map } from 'lodash';
 
 import * as useContainerDimensionsModule from '../../../hooks/useContainerDimensions';
 import * as usePipWindowModule from '../../../hooks/usePipWindow';
+import * as meetingsApi from '../../../network/apis/MeetingsApi';
+import { RETRY_DELAYS_MS } from '../../../network/media/MeetingMediaSession';
+import * as TurnCredentials from '../../../network/media/TurnCredentials';
+import { getMediaSession } from '../../../store/selectors/ActiveMeetingSelectors';
+import { getIsMediaConnected } from '../../../store/selectors/MeetingMediaSelectors';
 import useStore from '../../../store/Store';
+import {
+	createMockParticipant,
+	createMockPublication,
+	getMockRoom,
+	MockLiveKitRoom,
+	setMockCallState,
+	setMockMediaConnectionState
+} from '../../../tests/createLiveKitMock';
 import {
 	createMockMeeting,
 	createMockParticipants,
@@ -24,6 +38,7 @@ import {
 	STREAM_TYPE,
 	Subscription
 } from '../../../types/store/ActiveMeetingTypes';
+import { MediaConnectionState } from '../../../types/store/MeetingMediaTypes';
 import { RootStore } from '../../../types/store/StoreTypes';
 import MeetingSkeleton from '../../views/MeetingSkeleton';
 
@@ -36,27 +51,26 @@ const updateSubscription = vi.fn();
 
 const userId = (index: number): string => `user${index}`;
 
-const buildMeeting = (
-	numberOfUsers: number,
-	sharing: number[] = []
-): ReturnType<typeof createMockMeeting> =>
+const buildMeeting = (numberOfUsers: number): ReturnType<typeof createMockMeeting> =>
 	createMockMeeting({
 		id: 'meetingId',
 		roomId: room.id,
 		participants: Array.from({ length: numberOfUsers }, (_, index) =>
 			createMockParticipants({
 				userId: userId(index),
-				joinedAt: `2024-01-01T10:0${index}:00.000Z`,
-				screenStreamEnabled: sharing.includes(index)
+				joinedAt: `2024-01-01T10:0${index}:00.000Z`
 			})
 		)
 	});
+
+const setSharing = (sharing: number[]): void =>
+	sharing.forEach((index) => setMockCallState('meetingId', userId(index), { screen: true }));
 
 const setupMeeting = async (
 	numberOfUsers = 4,
 	sharing: number[] = []
 ): Promise<{ user: UserEvent }> => {
-	const meeting = buildMeeting(numberOfUsers, sharing);
+	const meeting = buildMeeting(numberOfUsers);
 	const store = useStore.getState();
 	store.setUserInfo(
 		map(meeting.participants, ({ userId: id }) => createMockUser({ id, name: `Name of ${id}` }))
@@ -65,6 +79,10 @@ const setupMeeting = async (
 	store.addRooms([room]);
 	store.addMeetings([meeting]);
 	store.meetingConnection(meeting.id);
+	if (sharing.length) {
+		setSharing(sharing);
+		setMockMediaConnectionState(meeting.id, MediaConnectionState.CONNECTED);
+	}
 	useStore.setState({ setUpdateSubscription: updateSubscription });
 	// The buttons of the action bar read the permissions of the devices after the first render
 	return act(async () => routerContextSetup(<MeetingSkeleton />, { meetingId: meeting.id }));
@@ -77,7 +95,8 @@ const update = (action: (store: RootStore) => void): Promise<void> =>
 const share = (index: number, status = true): Promise<void> =>
 	update((store) => {
 		vi.advanceTimersByTime(1000);
-		store.changeStreamStatus('meetingId', userId(index), STREAM_TYPE.SCREEN, status);
+		setMockCallState('meetingId', userId(index), { screen: status });
+		if (status) store.pinNewScreen(userId(index));
 	});
 
 const getNames = (container: HTMLElement): string[] =>
@@ -287,7 +306,7 @@ describe('Stage of the shared screens', () => {
 		await share(3);
 		await share(1);
 		expect(getStage()).toEqual(['user3', 'user1']);
-		await update((store) => store.setTalkingUser(userId(1), true));
+		await update((store) => store.setMediaTalkingUsers('meetingId', [userId(1)]));
 		act(() => {
 			vi.advanceTimersByTime(3000);
 		});
@@ -300,9 +319,7 @@ describe('Stage of the shared screens', () => {
 		expect(getStage()).toEqual(['user1', 'user2', 'user3']);
 		const pinnedTile = useStore.getState().activeMeeting?.pinnedTile;
 		expect(pinnedTile?.isAutomatic).toBe(true);
-		await update((store) =>
-			store.changeStreamStatus('meetingId', pinnedTile!.userId, STREAM_TYPE.SCREEN, false)
-		);
+		await update(() => setMockCallState('meetingId', pinnedTile!.userId, { screen: false }));
 		expect(getStage()).toEqual(
 			['user1', 'user2', 'user3'].filter((id) => id !== pinnedTile?.userId)
 		);
@@ -312,8 +329,16 @@ describe('Stage of the shared screens', () => {
 		await setupMeeting();
 		await share(1);
 		await share(2);
-		// The meeting is loaded again without the dates of the shares
-		await update((store) => store.addMeetings([buildMeeting(4, [1, 2])]));
+		// The meeting is loaded again and the shares have a new date
+		await update((store) => {
+			setMockMediaConnectionState('meetingId', MediaConnectionState.RECONNECTING);
+			store.clearRemoteMedia('meetingId', userId(0));
+		});
+		await update((store) => {
+			store.addMeetings([buildMeeting(4)]);
+			setSharing([1, 2]);
+			setMockMediaConnectionState('meetingId', MediaConnectionState.CONNECTED);
+		});
 		expect(getStage()).toEqual(['user1', 'user2']);
 		await share(1, false);
 		expect(getMain()).toEqual(['user2']);
@@ -375,9 +400,135 @@ describe('Subscriptions of the stage', () => {
 			expect(getLastSubscriptions(STREAM_TYPE.SCREEN)).not.toContain('user6');
 
 			usePipWindow.mockReturnValue({ ...pip, pipWindow: window });
-			await update((store) => store.setTalkingUser(userId(7), true));
+			await update((store) => store.setMediaTalkingUsers('meetingId', [userId(7)]));
 			expect(getStage()).not.toContain('user6');
 			expect(getLastSubscriptions(STREAM_TYPE.SCREEN)).toEqual([...getStage(), 'user6']);
 		}
 	);
+});
+
+describe('Stage with the LiveKit session', () => {
+	const createSharer = (index: number): ReturnType<typeof createMockParticipant> =>
+		createMockParticipant(userId(index), false, {
+			publications: [createMockPublication(Track.Source.ScreenShare)]
+		});
+
+	const connectSession = async (sharing: number[]): Promise<MockLiveKitRoom> => {
+		vi.spyOn(meetingsApi, 'getMediaConnection').mockResolvedValue({
+			path: '/services/videoserver',
+			token: 'media-token'
+		});
+		vi.spyOn(TurnCredentials, 'fetchTurnIceServers').mockResolvedValue([]);
+		const session = getMediaSession(useStore.getState());
+		const liveKitRoom = getMockRoom(session);
+		sharing.forEach((index) =>
+			liveKitRoom.remoteParticipants.set(userId(index), createSharer(index))
+		);
+		await act(async () => session?.connect());
+		await waitFor(() => expect(getIsMediaConnected(useStore.getState())).toBe(true));
+		return liveKitRoom;
+	};
+
+	const loseConnection = (liveKitRoom: MockLiveKitRoom): Promise<void> =>
+		act(async () => {
+			Object.assign(liveKitRoom, { state: ConnectionState.Disconnected });
+			liveKitRoom.emit(RoomEvent.Disconnected, DisconnectReason.SIGNAL_CLOSE);
+		});
+
+	const waitReconnection = async (): Promise<void> => {
+		await act(() => vi.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0]));
+		await waitFor(() => expect(getIsMediaConnected(useStore.getState())).toBe(true));
+	};
+
+	test('Joining while two shares run shows the stage', async () => {
+		await setupMeeting();
+		expect(getView()).toBe(MeetingViewType.GRID);
+		await connectSession([1, 2]);
+		expect(getStage()).toEqual(['user1', 'user2']);
+		expect(getStrip()).toHaveLength(4);
+		expect(getLastSubscriptions(STREAM_TYPE.SCREEN)).toEqual(['user1', 'user2']);
+		expect(useStore.getState().activeMeeting?.pinnedTile?.isAutomatic).toBe(true);
+	});
+
+	test('Joining shows the stage also when the participants are loaded after the connection', async () => {
+		await setupMeeting();
+		await update((store) => {
+			store.removeParticipant('meetingId', userId(1));
+			store.removeParticipant('meetingId', userId(2));
+		});
+		await connectSession([1, 2]);
+		expect(screen.queryByTestId('screensStage')).not.toBeInTheDocument();
+		await update((store) => store.addMeetings([buildMeeting(4)]));
+		expect(getStage()).toEqual(['user1', 'user2']);
+	});
+
+	test('After a full reconnect of a call of two the only shared screen is the main tile', async () => {
+		await setupMeeting(2);
+		const liveKitRoom = await connectSession([1]);
+		expect(getMain()).toEqual(['user1']);
+		await loseConnection(liveKitRoom);
+		expect(screen.getByTestId('faceToFaceModeView')).toBeInTheDocument();
+		await waitReconnection();
+		expect(getMain()).toEqual(['user1']);
+		expect(useStore.getState().activeMeeting?.pinnedTile?.type).toBe(STREAM_TYPE.SCREEN);
+	});
+
+	test('After a full reconnect the stage is back', async () => {
+		await setupMeeting();
+		const liveKitRoom = await connectSession([1, 2]);
+		await loseConnection(liveKitRoom);
+		expect(screen.queryByTestId('screensStage')).not.toBeInTheDocument();
+		await waitReconnection();
+		expect(getStage()).toEqual(['user1', 'user2']);
+		expect(getLastSubscriptions(STREAM_TYPE.SCREEN)).toEqual(['user1', 'user2']);
+	});
+
+	test('After a restart of the room by LiveKit the stage is back', async () => {
+		await setupMeeting();
+		const liveKitRoom = await connectSession([1, 2]);
+		// LiveKit removes the participants before it reports the new state
+		await act(async () => {
+			[1, 2].forEach((index) => {
+				liveKitRoom.remoteParticipants.delete(userId(index));
+				liveKitRoom.emit(RoomEvent.ParticipantDisconnected, createSharer(index));
+			});
+			liveKitRoom.setConnectionState(ConnectionState.Reconnecting);
+		});
+		expect(screen.queryByTestId('screensStage')).not.toBeInTheDocument();
+		await act(async () => {
+			[1, 2].forEach((index) =>
+				liveKitRoom.remoteParticipants.set(userId(index), createSharer(index))
+			);
+			liveKitRoom.setConnectionState(ConnectionState.Connected);
+		});
+		expect(getStage()).toEqual(['user1', 'user2']);
+	});
+
+	test('After a full reconnect which lost the screen chosen by the user the stage is back', async () => {
+		const { user } = await setupMeeting();
+		const liveKitRoom = await connectSession([1, 2]);
+		await clickPin(user, 'screensStage', 0);
+		expect(getMain()).toEqual(['user1']);
+		await loseConnection(liveKitRoom);
+		await waitReconnection();
+		expect(getStage()).toEqual(['user1', 'user2']);
+	});
+
+	test('A full reconnect keeps the camera chosen by the user', async () => {
+		await setupMeeting();
+		const liveKitRoom = await connectSession([1, 2]);
+		await update((store) => store.setPinnedTile({ userId: userId(3), type: STREAM_TYPE.VIDEO }));
+		await loseConnection(liveKitRoom);
+		await waitReconnection();
+		expect(getMain()).toEqual(['user3']);
+	});
+
+	test('A full reconnect keeps the grid chosen by the user', async () => {
+		await setupMeeting();
+		const liveKitRoom = await connectSession([1, 2]);
+		await update((store) => store.setMeetingViewSelected(MeetingViewType.GRID));
+		await loseConnection(liveKitRoom);
+		await waitReconnection();
+		expect(getView()).toBe(MeetingViewType.GRID);
+	});
 });

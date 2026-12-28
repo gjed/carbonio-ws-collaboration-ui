@@ -10,6 +10,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import CinemaMode from './CinemaMode';
 import * as useContainerDimensionsModule from '../../../hooks/useContainerDimensions';
 import useStore from '../../../store/Store';
+import { setMockCallState } from '../../../tests/createLiveKitMock';
 import {
 	createMockMeeting,
 	createMockMember,
@@ -95,16 +96,11 @@ describe('CinemaMode', () => {
 		vi.spyOn(useContainerDimensionsModule, 'default').mockReturnValue({ width: 300, height: 800 });
 		const store: RootStore = useStore.getState();
 		store.addRooms([groupRoom]);
-		store.addMeetings([
-			{
-				...groupMeeting,
-				participants: groupMeeting.participants.map((participant) => ({
-					...participant,
-					videoStreamEnabled: true
-				}))
-			}
-		]);
+		store.addMeetings([groupMeeting]);
 		store.meetingConnection(groupMeeting.id);
+		groupMeeting.participants.forEach(({ userId }) =>
+			setMockCallState(groupMeeting.id, userId, { video: true })
+		);
 		routerContextSetup(<CinemaMode />, { meetingId: groupMeeting.id });
 
 		const mainTile = within(await screen.findByTestId('cinemaModeView')).getByTestId('tile');

@@ -7,6 +7,7 @@
 import { useCallback, useMemo } from 'react';
 
 import { getHasScreensStage, getPinnedTile } from '../store/selectors/ActiveMeetingSelectors';
+import { getMediaParticipants } from '../store/selectors/MeetingMediaSelectors';
 import {
 	getMeetingParticipants,
 	getNumberOfScreens,
@@ -57,7 +58,12 @@ const usePinnedTile = (
 		const returnsToScreens =
 			getNumberOfScreens(store, meetingId) >= minimumScreens && !BrowserUtils.isMobile();
 		setPinnedTile(
-			returnsToScreens ? getAutomaticPin(getMeetingParticipants(store, meetingId)) : undefined
+			returnsToScreens
+				? getAutomaticPin(
+						getMeetingParticipants(store, meetingId),
+						getMediaParticipants(store, meetingId)
+					)
+				: undefined
 		);
 	}, [isPinned, isScreenShare, meetingId, setPinnedTile, userId]);
 

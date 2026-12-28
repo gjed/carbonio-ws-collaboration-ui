@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 
 import { CreateSnackbarFn, useSnackbar } from '@zextras/carbonio-design-system';
-import { find, findKey, noop, size, some } from 'lodash';
+import { find, noop, size, some } from 'lodash';
 import { useTranslation } from 'react-i18next';
 
 import useEventListener, { EventName, MeetingMediaEndedEvent } from './useEventListener';
@@ -54,8 +54,8 @@ const useGeneralMeetingControls = (meetingId: string): void => {
 	);
 	const mediaParticipants = useStore((store) => getMediaParticipants(store, meetingId));
 	const mediaConnectionState = useStore(getMediaConnectionState);
+	const mustPinScreen = useRef(true);
 	const meetingViewSelected = useStore(getMeetingViewSelected);
-	const joinScreenChecked = useRef(false);
 	const setPinnedTile = useStore((store) => store.setPinnedTile);
 	const pinNewScreen = useStore((store) => store.pinNewScreen);
 	const meetingDisconnection = useStore((store) => store.meetingDisconnection);
@@ -116,11 +116,12 @@ const useGeneralMeetingControls = (meetingId: string): void => {
 		const pinnedTile = useStore.getState().activeMeeting?.pinnedTile;
 		// The mobile view has no stage
 		const canHaveStage =
-			size(getSharedScreens(meetingParticipants)) > 1 && !BrowserUtils.isMobile();
+			size(getSharedScreens(meetingParticipants, mediaParticipants)) > 1 &&
+			!BrowserUtils.isMobile();
 		if (!pinnedTile) {
 			// With the stage there is always an automatic pin, so the last screen left becomes the main tile
 			if (canHaveStage && meetingViewSelected === MeetingViewType.CINEMA) {
-				setPinnedTile(getAutomaticPin(meetingParticipants));
+				setPinnedTile(getAutomaticPin(meetingParticipants, mediaParticipants));
 			}
 			return;
 		}
@@ -128,6 +129,14 @@ const useGeneralMeetingControls = (meetingId: string): void => {
 			tiles,
 			(tile) => tile.userId === pinnedTile.userId && tile.type === pinnedTile.type
 		);
+		// A lost connection removes all the remote screens: pin one again when they are back
+		if (
+			isDisappeared &&
+			pinnedTile.type === STREAM_TYPE.SCREEN &&
+			mediaConnectionState === MediaConnectionState.RECONNECTING
+		) {
+			mustPinScreen.current = true;
+		}
 		if (size(tiles) < 3) {
 			// Remove pin in face to face mode
 			setPinnedTile(undefined);
@@ -135,21 +144,32 @@ const useGeneralMeetingControls = (meetingId: string): void => {
 			// The participant left or stopped sharing: replace the pin with a screen still shared. A video is
 			// replaced only to return to the stage.
 			const isReplaceable = pinnedTile.type === STREAM_TYPE.SCREEN || canHaveStage;
-			setPinnedTile(isReplaceable ? getAutomaticPin(meetingParticipants) : undefined);
+			setPinnedTile(
+				isReplaceable ? getAutomaticPin(meetingParticipants, mediaParticipants) : undefined
+			);
 		}
-	}, [meetingParticipants, meetingViewSelected, tiles, setPinnedTile]);
+	}, [
+		mediaConnectionState,
+		mediaParticipants,
+		meetingParticipants,
+		meetingViewSelected,
+		tiles,
+		setPinnedTile
+	]);
 
-	// Pin screen share tile if I join a meeting with it (to do only once after join)
+	// Pin the shared screen once after the join, and once after a reconnect which lost the pinned one
 	useEffect(() => {
-		if (joinScreenChecked.current || mediaConnectionState !== MediaConnectionState.CONNECTED) {
+		if (!mustPinScreen.current || mediaConnectionState !== MediaConnectionState.CONNECTED) {
 			return;
 		}
-		joinScreenChecked.current = true;
-		const screenShareUserId = findKey(mediaParticipants, (state) => state.screen);
-		if (screenShareUserId) {
-			pinNewScreen(screenShareUserId);
+		const screenToPin = getAutomaticPin(meetingParticipants, mediaParticipants);
+		// The room can connect before the participants of the meeting are loaded
+		if (!screenToPin && some(mediaParticipants, 'screen')) return;
+		mustPinScreen.current = false;
+		if (screenToPin) {
+			pinNewScreen(screenToPin.userId);
 		}
-	}, [mediaConnectionState, mediaParticipants, pinNewScreen]);
+	}, [mediaConnectionState, mediaParticipants, meetingParticipants, pinNewScreen]);
 
 	// Disconnect user if he joins the meeting with other session
 	const meetingParticipantClashedHandler = useCallback(

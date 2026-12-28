@@ -12,7 +12,7 @@ import { noop } from 'lodash';
 import MeetingSkeletonMobile from './MeetingSkeletonMobile';
 import { getMediaSession } from '../../../store/selectors/ActiveMeetingSelectors';
 import useStore from '../../../store/Store';
-import { getMockRoom } from '../../../tests/createLiveKitMock';
+import { getMockRoom, setMockCallState } from '../../../tests/createLiveKitMock';
 import {
 	createMockMeeting,
 	createMockParticipants,
@@ -20,7 +20,6 @@ import {
 	createMockUser
 } from '../../../tests/createMock';
 import { routerContextSetup } from '../../../tests/test-utils';
-import { STREAM_TYPE } from '../../../types/store/ActiveMeetingTypes';
 import { PiPProvider } from '../../components/pictureInPicture/PictureInPictureProvider';
 
 const room = createMockRoom({ meetingId: 'meetingId' });
@@ -73,28 +72,6 @@ describe('MeetingSkeletonMobile test', () => {
 		const view = screen.getByTestId('mobile_participants_view');
 		expect(view).toBeInTheDocument();
 	});
-	test('The tiles view shows one tile while two screens are shared', () => {
-		const participants = ['user1', 'user2', 'user3'].map((userId) =>
-			createMockParticipants({ userId })
-		);
-		const store = useStore.getState();
-		store.setUserInfo(
-			participants.map(({ userId }) => createMockUser({ id: userId, name: userId }))
-		);
-		store.addRooms([room]);
-		store.addMeetings([{ ...meeting, participants }]);
-		store.meetingConnection(meeting.id);
-		routerContextSetup(
-			<PiPProvider>
-				<MeetingSkeletonMobile />
-			</PiPProvider>,
-			{ meetingId: meeting.id }
-		);
-		act(() => store.changeStreamStatus(meeting.id, 'user2', STREAM_TYPE.SCREEN, true));
-		act(() => store.changeStreamStatus(meeting.id, 'user3', STREAM_TYPE.SCREEN, true));
-		expect(screen.getAllByTestId('tile')).toHaveLength(1);
-		expect(screen.getByTestId('tile')).toHaveTextContent('user3');
-	});
 
 	test('Hiding the page closes the LiveKit room first and posts the leave without waiting for it', async () => {
 		const store = useStore.getState();
@@ -123,5 +100,32 @@ describe('MeetingSkeletonMobile test', () => {
 		expect(liveKitRoom.disconnect.mock.invocationCallOrder[0]).toBeLessThan(
 			fetchMock.mock.invocationCallOrder[leaveCall]
 		);
+	});
+
+	test('The tiles view shows one tile while two screens are shared', () => {
+		const participants = ['user1', 'user2', 'user3'].map((userId) =>
+			createMockParticipants({ userId })
+		);
+		const store = useStore.getState();
+		store.setUserInfo(
+			participants.map(({ userId }) => createMockUser({ id: userId, name: userId }))
+		);
+		store.addRooms([room]);
+		store.addMeetings([{ ...meeting, participants }]);
+		store.meetingConnection(meeting.id);
+		routerContextSetup(
+			<PiPProvider>
+				<MeetingSkeletonMobile />
+			</PiPProvider>,
+			{ meetingId: meeting.id }
+		);
+		['user2', 'user3'].forEach((userId) =>
+			act(() => {
+				setMockCallState(meeting.id, userId, { screen: true });
+				store.pinNewScreen(userId);
+			})
+		);
+		expect(screen.getAllByTestId('tile')).toHaveLength(1);
+		expect(screen.getByTestId('tile')).toHaveTextContent('user3');
 	});
 });
